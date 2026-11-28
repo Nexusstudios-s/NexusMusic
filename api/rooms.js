@@ -3,7 +3,7 @@
 const BACKEND = 'https://openytmusic-analytics-keau.onrender.com';
 const ROOM_CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
-module.exports = async function rooms(req, res) {
+const handler = async function rooms(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   let url;
@@ -59,3 +59,6 @@ module.exports = async function rooms(req, res) {
     });
   }
 };
+
+module.exports = require("../lib/require-auth.cjs").protect(handler);
+module.exports.rawHandler = handler; // internal regression tests only

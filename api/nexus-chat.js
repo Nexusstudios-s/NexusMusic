@@ -84,7 +84,7 @@ function isRateLimited(req) {
   return current.count > MAX_REQUESTS_PER_WINDOW;
 }
 
-module.exports = async function nexusChat(req, res) {
+const handler = async function nexusChat(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'POST') {
@@ -94,10 +94,8 @@ module.exports = async function nexusChat(req, res) {
   if (!isSameOrigin(req)) return sendError(res, 403, 'Origen no permitido.');
   if (isRateLimited(req)) return sendError(res, 429, 'Has enviado muchas consultas. Espera un minuto e inténtalo otra vez.');
 
-  const authorization = req.headers && req.headers.authorization;
-  const match = typeof authorization === 'string' && /^Bearer ([^\s]{1,512})$/i.exec(authorization);
-  if (!match) return sendError(res, 401, 'Falta la clave del chat configurada en el HTML.');
-  const apiKey = match[1];
+  const apiKey = String(process.env.NEXUS_API_KEY || '').trim();
+  if (!apiKey) return sendError(res, 503, 'El chat no está configurado en el servidor.');
 
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -145,7 +143,7 @@ module.exports = async function nexusChat(req, res) {
     if (!response.ok) {
       console.error('Nexus Forma chat returned HTTP', response.status);
       if (response.status === 401 || response.status === 403) {
-        return sendError(res, 502, 'La clave o el modelo de Nexus Forma no son válidos. Revisa la clave del chat en el HTML.');
+        return sendError(res, 502, 'La clave o el modelo de Nexus Forma no son válidos. Revisa la configuración del servidor.');
       }
       if (response.status === 429) return sendError(res, 429, 'Nexus Forma alcanzó su límite temporal. Inténtalo más tarde.');
       return sendError(res, 502, 'Nexus Forma no está disponible en este momento. Inténtalo de nuevo.');
@@ -167,3 +165,6 @@ module.exports = async function nexusChat(req, res) {
       : 'No se pudo conectar con Nexus Forma. Inténtalo de nuevo.');
   }
 };
+
+module.exports = require("../lib/require-auth.cjs").protect(handler);
+module.exports.rawHandler = handler; // internal regression tests only

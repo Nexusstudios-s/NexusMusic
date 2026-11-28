@@ -12,7 +12,7 @@ function normalize(t) {
   return {id:'au:'+t.id,provider:'audius',title:t.title.slice(0,200),artist:String(t.user?.name||t.user?.handle||'Audius').slice(0,160),thumbnail:https(t.artwork?.['480x480']||t.artwork?.['150x150']||t.artwork?.['1000x1000']),duration:duration(t.duration),url:'https://audius.co'+path};
 }
 async function json(url) {const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(9000)});if(!r.ok){const e=new Error('Servicio temporalmente no disponible');e.status=r.status;throw e;}return r.json();}
-module.exports=async function(req,res){
+const handler=async function(req,res){
   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Método no permitido'});}
   const v=typeof req.query.v==='string'?req.query.v:'';
   if(v){if(!/^[\w-]{11}$/.test(v))return res.status(400).json({error:'ID no válido'});try {const u=new URL('https://www.youtube.com/oembed');u.searchParams.set('url','https://www.youtube.com/watch?v='+v);u.searchParams.set('format','json');const d=await json(u);return res.status(200).json({title:String(d.title||'').slice(0,200),artist:String(d.author_name||'').slice(0,160)});}catch{return res.status(404).json({error:'Metadatos no disponibles'});}}
@@ -33,6 +33,9 @@ module.exports=async function(req,res){
   if(sources.every(r=>r.status==='rejected'))return res.status(502).json({error:'La fuente seleccionada no respondió. Prueba otra fuente o pega un enlace compatible.',providers});
   const seen=new Set();const items=sources.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(t=>{const k=t.provider+'|'+t.id;if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>score(b)-score(a)).slice(0,48);
   const payload={items,provider:source,providers,partial:sources.some(r=>r.status==='rejected')};
-  if(!payload.partial&&payload.items.length){if(cache.size>=120)cache.delete(cache.keys().next().value);cache.set(key,{expires:Date.now()+60000,payload});res.setHeader('Cache-Control','public, s-maxage=45, stale-while-revalidate=60');}else res.setHeader('Cache-Control','no-store');
+  if(!payload.partial&&payload.items.length){if(cache.size>=120)cache.delete(cache.keys().next().value);cache.set(key,{expires:Date.now()+60000,payload});res.setHeader('Cache-Control','private, no-store');}else res.setHeader('Cache-Control','no-store');
   return res.status(200).json(payload);
 };
+
+module.exports = require("../lib/require-auth.cjs").protect(handler);
+module.exports.rawHandler = handler; // internal regression tests only

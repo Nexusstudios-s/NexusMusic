@@ -22,7 +22,7 @@ function cleanArtist(value) {
     .trim();
 }
 
-module.exports = async function (req, res) {
+const handler = async function (req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Método no permitido' });
@@ -78,7 +78,7 @@ module.exports = async function (req, res) {
     if (!item) return res.status(404).json({});
     const syncedLyrics = typeof item.syncedLyrics === 'string' &&
       (duration === 0 || closeRows.includes(item)) ? item.syncedLyrics : '';
-    res.setHeader('Cache-Control', 'public, s-maxage=120');
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({
       instrumental: item.instrumental === true,
       plainLyrics: typeof item.plainLyrics === 'string' ? item.plainLyrics : '',
@@ -89,3 +89,6 @@ module.exports = async function (req, res) {
     return res.status(502).json({ error: 'Letras temporalmente no disponibles' });
   }
 };
+
+module.exports = require("../lib/require-auth.cjs").protect(handler);
+module.exports.rawHandler = handler; // internal regression tests only
