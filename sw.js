@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'nexusmusic-player-shell-v13-community';
+var CACHE_NAME = 'nexusmusic-player-shell-v14-forum';
 var SHELL_FILES = [
   './listen',
   './player.js',
@@ -16,7 +16,7 @@ var SHELL_FILES = [
   './obsidian.css',
   './dashboard.css',
   './page-scale.css',
-  './assets/nexus-mark.svg', './reference.css', './nexus-redesign.css', './nexus-auth.css', './auth-core.js', './player-gate.js', './glass.css', './glass-ui.js', './glass-dictionary.js', './community.css', './avatar.js', './community-data.js', './player-presence.js', './site-theme.js'
+  './assets/nexus-mark.svg', './reference.css', './nexus-redesign.css', './nexus-auth.css', './auth-core.js', './player-gate.js', './glass.css', './glass-ui.js', './glass-dictionary.js', './community.css', './avatar.js', './community-data.js', './name-effects.js', './player-presence.js', './site-theme.js'
 ];
 
 self.addEventListener('install', function (event) {
