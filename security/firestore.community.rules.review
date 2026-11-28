@@ -1,0 +1,1326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================================
+    // HELPERS
+    // ============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        (
+          (request.auth.token.email == 'santhiagocaro05@gmail.com' &&
+           request.auth.token.email_verified == true) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+           userDoc().isAdmin == true)
+        );
+    }
+
+    function canManageBroadcastNotifications() {
+      return isAdmin();
+    }
+
+    function isDeveloper() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        userDoc().isDeveloper == true;
+    }
+
+    function isSafeUserProfileData() {
+      let data = request.resource.data;
+      let allowed = [
+        'uid', 'displayName', 'username', 'email', 'photoUrl', 'bannerUrl',
+        'bio', 'country', 'location', 'pronouns', 'website', 'socialLinks',
+        'nexusPlus', 'hasNexusPlus', 'nexusPlusExpiresAt', 'isDeveloper', 'isAdmin',
+        'rank', 'xp', 'level', 'streakCount', 'unlockedBadges', 'lastSeen',
+        'updatedAt', 'createdAt', 'banned', 'banReason', 'bannedUntil',
+        'commentWarnings', 'avatar', 'coverImage', 'banner', 'bannerZoom',
+        'bannerPosY', 'avatarAsset', 'avatarPhotoEffect', 'avatarRingStyle',
+        'nameEffect', 'effectColor', 'nameFont', 'profileTheme', 'profileMusic',
+        'bannerStars', 'galaxyBg', 'rentedItems', 'nexusCoins', 'socials',
+        'favoriteGames', 'favoriteGenres', 'profileViews', 'coinsEarned',
+        'gameStats', 'verified', 'phone', 'badges', 'accentColor', 'discord',
+        'instagram', 'pageBg', 'status', 'usernameChangedAt', 'nexusPlusSince',
+        'savedDiscountCodes'
+      ];
+      return
+        (!('uid' in data) || data.uid == request.auth.uid) &&
+        (!('displayName' in data) || data.displayName is string) &&
+        (!('username' in data) || data.username is string) &&
+        (!('bio' in data) || data.bio is string) &&
+        (!('photoUrl' in data) || data.photoUrl is string || data.photoUrl == null) &&
+        (!('bannerUrl' in data) || data.bannerUrl is string || data.bannerUrl == null) &&
+        (!('banner' in data) || data.banner is string || data.banner == null) &&
+        (!('avatar' in data) || data.avatar is string || data.avatar == null) &&
+        (!('coverImage' in data) || data.coverImage is string || data.coverImage == null) &&
+        (!('email' in data) || data.email is string || data.email == null) &&
+        (!('nexusCoins' in data) || (data.nexusCoins is number && data.nexusCoins >= 0 && data.nexusCoins <= 50000000)) &&
+        (!('rentedItems' in data) || data.rentedItems is map) &&
+        (!('profileTheme' in data) || data.profileTheme is string) &&
+        (!('profileMusic' in data) || data.profileMusic is string || data.profileMusic == null) &&
+        (!('nameEffect' in data) || data.nameEffect is string) &&
+        (!('effectColor' in data) || data.effectColor is string) &&
+        (!('nameFont' in data) || data.nameFont is string) &&
+        (!('avatarAsset' in data) || data.avatarAsset is string) &&
+        (!('avatarPhotoEffect' in data) || data.avatarPhotoEffect is string) &&
+        (!('avatarRingStyle' in data) || data.avatarRingStyle is string) &&
+        (!('bannerStars' in data) || data.bannerStars is string) &&
+        (!('galaxyBg' in data) || data.galaxyBg is string) &&
+        (!('nexusPlus' in data) || data.nexusPlus is bool) &&
+        (!('hasNexusPlus' in data) || data.hasNexusPlus is bool) &&
+        (!('savedDiscountCodes' in data) || (data.savedDiscountCodes is list && data.savedDiscountCodes.size() <= 30)) &&
+        (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp || data.updatedAt is number) &&
+        (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp);
+    }
+
+    function noPrivilegedFieldChange() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return (!('isAdmin' in after) || after.isAdmin == before.isAdmin) &&
+             (!('isDeveloper' in after) || after.isDeveloper == before.isDeveloper) &&
+             (!('rank' in after) || after.rank == before.rank);
+    }
+
+    function xpChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bXp = ('xp' in before) ? before.xp : 0;
+      let aXp = ('xp' in after) ? after.xp : 0;
+      return aXp >= bXp && (aXp - bXp) <= 500;
+    }
+
+    function levelChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bLevel = ('level' in before) ? before.level : 1;
+      let aLevel = ('level' in after) ? after.level : 1;
+      return aLevel >= bLevel && (aLevel - bLevel) <= 5;
+    }
+
+    function badgesChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bBadges = ('unlockedBadges' in before) ? before.unlockedBadges : [];
+      let aBadges = ('unlockedBadges' in after) ? after.unlockedBadges : [];
+      return aBadges.hasAll(bBadges) && aBadges.size() <= bBadges.size() + 5;
+    }
+
+    function streakChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bStreak = ('streakCount' in before) ? before.streakCount : 0;
+      let aStreak = ('streakCount' in after) ? after.streakCount : 0;
+      return aStreak == bStreak || aStreak == bStreak + 1 || aStreak == 1;
+    }
+
+    function nexusPlusChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bPlus = (('nexusPlus' in before) ? before.nexusPlus : false) ||
+                  (('hasNexusPlus' in before) ? before.hasNexusPlus : false);
+      let aPlus = (('nexusPlus' in after) ? after.nexusPlus : false) ||
+                  (('hasNexusPlus' in after) ? after.hasNexusPlus : false);
+      let aLevel = ('level' in after) ? after.level : 1;
+      return aPlus == bPlus || (aPlus == true && aLevel >= 500);
+    }
+
+    function profileAnimationRentalValid(itemId, dailyPrice) {
+      let beforeItems = resource.data.get('rentedItems', {});
+      let afterItems = request.resource.data.get('rentedItems', {});
+      let beforeExpiry = beforeItems.get(itemId, 0);
+      let afterExpiry = afterItems.get(itemId, beforeExpiry);
+      let startAt = beforeExpiry > request.time.toMillis() ? beforeExpiry : request.time.toMillis();
+      let addedMs = afterExpiry - startAt;
+      let coinsSpent = resource.data.get('nexusCoins', 0) - request.resource.data.get('nexusCoins', 0);
+      let tolerance = 300000;
+      return afterExpiry == beforeExpiry ||
+        (addedMs >= 86400000 - tolerance && addedMs <= 86400000 + tolerance && coinsSpent == dailyPrice) ||
+        (addedMs >= 172800000 - tolerance && addedMs <= 172800000 + tolerance && coinsSpent == dailyPrice * 2) ||
+        (addedMs >= 259200000 - tolerance && addedMs <= 259200000 + tolerance && coinsSpent == dailyPrice * 3) ||
+        (addedMs >= 345600000 - tolerance && addedMs <= 345600000 + tolerance && coinsSpent == dailyPrice * 4) ||
+        (addedMs >= 432000000 - tolerance && addedMs <= 432000000 + tolerance && coinsSpent == dailyPrice * 5) ||
+        (addedMs >= 518400000 - tolerance && addedMs <= 518400000 + tolerance && coinsSpent == dailyPrice * 6) ||
+        (addedMs >= 604800000 - tolerance && addedMs <= 604800000 + tolerance && coinsSpent == dailyPrice * 7);
+    }
+
+    function profileAnimationRentalMatches(itemId, dailyPrice, beforeItems, afterItems, changedKeys) {
+      return changedKeys.hasOnly([itemId]) &&
+        beforeItems.get(itemId, 0) != afterItems.get(itemId, 0) &&
+        profileAnimationRentalValid(itemId, dailyPrice);
+    }
+
+    function profileAnimationRentalsOk() {
+      let beforeItems = resource.data.get('rentedItems', {});
+      let afterItems = request.resource.data.get('rentedItems', {});
+      let changedKeys = afterItems.diff(beforeItems).affectedKeys();
+      let animationIds = [
+        'profileAnimation_1', 'profileAnimation_2', 'profileAnimation_3', 'profileAnimation_4',
+        'profileAnimation_5', 'profileAnimation_6', 'profileAnimation_7', 'profileAnimation_8',
+        'profileAnimation_9', 'profileAnimation_10', 'profileAnimation_11', 'profileAnimation_12',
+        'profileAnimation_13'
+      ];
+      return !changedKeys.hasAny(animationIds) ||
+        profileAnimationRentalMatches('profileAnimation_1', 1000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_2', 1500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_3', 2000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_4', 2500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_5', 3000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_6', 3500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_7', 4000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_8', 4500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_9', 5000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_10', 5500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_11', 6000, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_12', 6500, beforeItems, afterItems, changedKeys) ||
+        profileAnimationRentalMatches('profileAnimation_13', 7000, beforeItems, afterItems, changedKeys);
+    }
+
+    function economyChangeOk() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let bCoins = ('nexusCoins' in before) ? before.nexusCoins : 0;
+      let coinsOk = (!('nexusCoins' in after) ||
+        (after.nexusCoins is number &&
+         after.nexusCoins >= 0 &&
+         after.nexusCoins <= 50000000 &&
+         after.nexusCoins >= bCoins - 50000 &&
+         after.nexusCoins <= bCoins + 1000000));
+      let rentedItemsOk = (!('rentedItems' in after) || after.rentedItems is map);
+      return coinsOk && rentedItemsOk && profileAnimationRentalsOk();
+    }
+
+    function selfStatsChangeOk() {
+      return xpChangeOk() && levelChangeOk() && badgesChangeOk() &&
+             streakChangeOk() && nexusPlusChangeOk() && economyChangeOk();
+    }
+
+    function ownerStatsChangeOk() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let protectedStats = [
+        'xp', 'level', 'unlockedBadges', 'streakCount',
+        'nexusPlus', 'hasNexusPlus', 'nexusCoins', 'rentedItems'
+      ];
+      return !changedKeys.hasAny(protectedStats) || selfStatsChangeOk();
+    }
+
+    function ownerTextFieldOk(changedKeys, after, field) {
+      return !changedKeys.hasAny([field]) || after.get(field, '') is string;
+    }
+
+    function ownerNullableTextFieldOk(changedKeys, after, field) {
+      return !changedKeys.hasAny([field]) || after.get(field, null) is string || after.get(field, null) == null;
+    }
+
+    function ownerBoolFieldOk(changedKeys, after, field) {
+      return !changedKeys.hasAny([field]) || after.get(field, false) is bool;
+    }
+
+    function ownerProfileUpdateAllowed(uid) {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let after = request.resource.data;
+      let editableFields = [
+        'displayName', 'username', 'email', 'photoUrl', 'bannerUrl', 'bio',
+        'country', 'location', 'pronouns', 'website', 'socialLinks', 'socials', 'avatar',
+        'coverImage', 'banner', 'bannerIsVideo', 'bannerAudioEnabled', 'bannerVolume',
+        'bannerZoom', 'bannerPosY', 'pageBg', 'pageBgIsVideo', 'pageBgAudioEnabled',
+        'pageBgVolume',
+        'avatarAsset', 'avatarPhotoEffect', 'avatarRingStyle',
+        'nameEffect', 'effectColor', 'nameFont', 'profileTheme', 'profileMusic',
+        'bannerStars', 'galaxyBg', 'rentedItems', 'nexusCoins', 'savedDiscountCodes',
+        'unlockedBadges', 'badges', 'accentColor', 'discord', 'twitter', 'instagram',
+        'youtube', 'tiktok', 'github', 'twitch', 'guns', 'msgPrivacyRestricted',
+        'notifSoundEnabled', 'profileAnimation', 'customTitle', 'birthdate',
+        'contactEmail', 'phone', 'status', 'lastSeen', 'lastLoginReward', 'usernameChangedAt',
+        'favoriteGames', 'favoriteGenres', 'xp', 'level', 'streakCount',
+        'nexusPlus', 'hasNexusPlus', 'updatedAt'
+      ];
+      return isOwner(uid) &&
+        changedKeys.hasOnly(editableFields) &&
+        noPrivilegedFieldChange() &&
+        ownerStatsChangeOk() &&
+        ownerTextFieldOk(changedKeys, after, 'displayName') &&
+        ownerTextFieldOk(changedKeys, after, 'username') &&
+        ownerTextFieldOk(changedKeys, after, 'usernameChangedAt') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'email') &&
+        ownerTextFieldOk(changedKeys, after, 'bio') &&
+        ownerTextFieldOk(changedKeys, after, 'country') &&
+        ownerTextFieldOk(changedKeys, after, 'location') &&
+        ownerTextFieldOk(changedKeys, after, 'pronouns') &&
+        ownerTextFieldOk(changedKeys, after, 'website') &&
+        ownerTextFieldOk(changedKeys, after, 'discord') &&
+        ownerTextFieldOk(changedKeys, after, 'twitter') &&
+        ownerTextFieldOk(changedKeys, after, 'instagram') &&
+        ownerTextFieldOk(changedKeys, after, 'youtube') &&
+        ownerTextFieldOk(changedKeys, after, 'tiktok') &&
+        ownerTextFieldOk(changedKeys, after, 'github') &&
+        ownerTextFieldOk(changedKeys, after, 'twitch') &&
+        ownerTextFieldOk(changedKeys, after, 'guns') &&
+        ownerTextFieldOk(changedKeys, after, 'nameEffect') &&
+        ownerTextFieldOk(changedKeys, after, 'effectColor') &&
+        ownerTextFieldOk(changedKeys, after, 'nameFont') &&
+        ownerTextFieldOk(changedKeys, after, 'profileTheme') &&
+        ownerTextFieldOk(changedKeys, after, 'avatarAsset') &&
+        ownerTextFieldOk(changedKeys, after, 'avatarPhotoEffect') &&
+        ownerTextFieldOk(changedKeys, after, 'avatarRingStyle') &&
+        ownerTextFieldOk(changedKeys, after, 'bannerStars') &&
+        ownerTextFieldOk(changedKeys, after, 'customTitle') &&
+        ownerTextFieldOk(changedKeys, after, 'birthdate') &&
+        ownerTextFieldOk(changedKeys, after, 'contactEmail') &&
+        ownerTextFieldOk(changedKeys, after, 'accentColor') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'phone') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'photoUrl') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'avatar') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'coverImage') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'banner') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'bannerUrl') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'profileMusic') &&
+        ownerNullableTextFieldOk(changedKeys, after, 'pageBg') &&
+        ownerBoolFieldOk(changedKeys, after, 'bannerIsVideo') &&
+        ownerBoolFieldOk(changedKeys, after, 'bannerAudioEnabled') &&
+        ownerBoolFieldOk(changedKeys, after, 'pageBgIsVideo') &&
+        ownerBoolFieldOk(changedKeys, after, 'pageBgAudioEnabled') &&
+        ownerBoolFieldOk(changedKeys, after, 'msgPrivacyRestricted') &&
+        ownerBoolFieldOk(changedKeys, after, 'notifSoundEnabled') &&
+        ownerBoolFieldOk(changedKeys, after, 'nexusPlus') &&
+        ownerBoolFieldOk(changedKeys, after, 'hasNexusPlus') &&
+        (!changedKeys.hasAny(['savedDiscountCodes']) || (after.savedDiscountCodes is list && after.savedDiscountCodes.size() <= 30)) &&
+        (!changedKeys.hasAny(['badges', 'unlockedBadges']) || after.get('badges', []) is list && after.get('unlockedBadges', []) is list) &&
+        (!changedKeys.hasAny(['socialLinks', 'socials']) || after.get('socialLinks', {}) is map && after.get('socials', {}) is map) &&
+        (!changedKeys.hasAny(['favoriteGames', 'favoriteGenres']) || after.get('favoriteGames', []) is list && after.get('favoriteGenres', []) is list) &&
+        (!changedKeys.hasAny(['status']) || after.status is map || after.status is string) &&
+        (!changedKeys.hasAny(['galaxyBg']) || after.galaxyBg is string || after.galaxyBg is bool) &&
+        (!changedKeys.hasAny(['profileAnimation']) || after.profileAnimation is string || after.profileAnimation == null) &&
+        (!changedKeys.hasAny(['bannerVolume']) || (after.bannerVolume is number && after.bannerVolume >= 0 && after.bannerVolume <= 100)) &&
+        (!changedKeys.hasAny(['bannerZoom']) || (after.bannerZoom is number && after.bannerZoom >= 100 && after.bannerZoom <= 200)) &&
+        (!changedKeys.hasAny(['bannerPosY']) || (after.bannerPosY is number && after.bannerPosY >= 0 && after.bannerPosY <= 100)) &&
+        (!changedKeys.hasAny(['pageBgVolume']) || (after.pageBgVolume is number && after.pageBgVolume >= 0 && after.pageBgVolume <= 100)) &&
+        (!changedKeys.hasAny(['lastSeen']) || after.lastSeen is string || after.lastSeen is timestamp || after.lastSeen is number) &&
+        (!changedKeys.hasAny(['lastLoginReward']) || after.lastLoginReward is number) &&
+        (!changedKeys.hasAny(['updatedAt']) || after.updatedAt is string || after.updatedAt is timestamp);
+    }
+
+    // ============================================================
+    // APP - USUARIOS / PERFIL / BIBLIOTECA / PLAYLISTS
+    // ============================================================
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) &&
+        request.resource.data.uid == uid &&
+        isSafeUserProfileData() &&
+        request.resource.data.get('isAdmin', false) == false &&
+        request.resource.data.get('isDeveloper', false) == false &&
+        request.resource.data.get('rank', 'member') == 'member' &&
+        request.resource.data.get('nexusPlus', false) == false &&
+        request.resource.data.get('hasNexusPlus', false) == false &&
+        !request.resource.data.keys().hasAny(['nexusPlusExpiresAt', 'nexusPlusSince']) &&
+        request.resource.data.get('nexusCoins', 0) == 0 &&
+        request.resource.data.get('xp', 0) == 0 &&
+        request.resource.data.get('level', 1) == 1;
+      // Permite que el admin cree el perfil de la cuenta de sistema "nexus-system"
+      // (usado por ensureSystemAccount() en firebase-config.js para los mensajes
+      // automáticos de Developer / Nexus+). Sin esto, el perfil nunca se crea.
+      allow create: if isAdmin() && uid == 'nexus-system';
+      allow update: if isAdmin() ||
+        (isOwner(uid) &&
+         (!('uid' in request.resource.data) || request.resource.data.uid == uid) &&
+         isSafeUserProfileData() &&
+         noPrivilegedFieldChange() &&
+         selfStatsChangeOk());
+      allow delete: if isAdmin();
+
+      // ============================================================
+      // PROFILE EDITS (web) — coleccion adicional para editar perfil desde la web
+      // si tu pagina usa una coleccion separada para datos del perfil.
+      // ============================================================
+      match /profile/{profileId} {
+        allow read: if true;
+        allow create, update: if isOwner(uid) && request.resource.data.uid == uid &&
+                    (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+          (!('username' in request.resource.data) || request.resource.data.username is string) &&
+          (!('bio' in request.resource.data) || request.resource.data.bio is string) &&
+          (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string || request.resource.data.photoUrl == null) &&
+          (!('bannerUrl' in request.resource.data) || request.resource.data.bannerUrl is string || request.resource.data.bannerUrl == null) &&
+          (!('avatarAsset' in request.resource.data) || request.resource.data.avatarAsset is string) &&
+          (!('avatarPhotoEffect' in request.resource.data) || request.resource.data.avatarPhotoEffect is string) &&
+          (!('avatarRingStyle' in request.resource.data) || request.resource.data.avatarRingStyle is string) &&
+          (!('nameEffect' in request.resource.data) || request.resource.data.nameEffect is string) &&
+          (!('effectColor' in request.resource.data) || request.resource.data.effectColor is string) &&
+          (!('nameFont' in request.resource.data) || request.resource.data.nameFont is string) &&
+          (!('profileTheme' in request.resource.data) || request.resource.data.profileTheme is string) &&
+          (!('profileMusic' in request.resource.data) || request.resource.data.profileMusic is string || request.resource.data.profileMusic == null) &&
+          (!('bannerStars' in request.resource.data) || request.resource.data.bannerStars is string) &&
+          (!('galaxyBg' in request.resource.data) || request.resource.data.galaxyBg is string) &&
+          (!('banner' in request.resource.data) || request.resource.data.banner is string || request.resource.data.banner == null) &&
+          (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is string || request.resource.data.updatedAt is timestamp);
+        allow update: if isOwner(uid) &&
+          (!('uid' in request.resource.data) || request.resource.data.uid == uid) &&
+                    (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+          (!('username' in request.resource.data) || request.resource.data.username is string) &&
+          (!('bio' in request.resource.data) || request.resource.data.bio is string) &&
+          (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string || request.resource.data.photoUrl == null) &&
+          (!('bannerUrl' in request.resource.data) || request.resource.data.bannerUrl is string || request.resource.data.bannerUrl == null) &&
+          (!('avatarAsset' in request.resource.data) || request.resource.data.avatarAsset is string) &&
+          (!('avatarPhotoEffect' in request.resource.data) || request.resource.data.avatarPhotoEffect is string) &&
+          (!('avatarRingStyle' in request.resource.data) || request.resource.data.avatarRingStyle is string) &&
+          (!('nameEffect' in request.resource.data) || request.resource.data.nameEffect is string) &&
+          (!('effectColor' in request.resource.data) || request.resource.data.effectColor is string) &&
+          (!('nameFont' in request.resource.data) || request.resource.data.nameFont is string) &&
+          (!('profileTheme' in request.resource.data) || request.resource.data.profileTheme is string) &&
+          (!('profileMusic' in request.resource.data) || request.resource.data.profileMusic is string || request.resource.data.profileMusic == null) &&
+          (!('bannerStars' in request.resource.data) || request.resource.data.bannerStars is string) &&
+          (!('galaxyBg' in request.resource.data) || request.resource.data.galaxyBg is string) &&
+          (!('banner' in request.resource.data) || request.resource.data.banner is string || request.resource.data.banner == null) &&
+          (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is string || request.resource.data.updatedAt is timestamp);
+        allow delete: if isAdmin() || isOwner(uid);
+      }
+
+      match /likes/{songId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // ============================================================
+      // USER SUBSCRIPTIONS — artistas seguidos/suscritos por el usuario
+      // ============================================================
+      match /subscriptions/{artistId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // ============================================================
+      // NEXUS LIBRARY — biblioteca personal de canciones guardadas
+      // (nueva subcolección, mismo patrón de "solo el dueño" que likes/subscriptions)
+      // ============================================================
+      match /nexusLibrary/{songId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          request.resource.data.songId == songId;
+        allow delete: if isOwner(uid);
+      }
+
+      // ============================================================
+      // PLAYLISTS — playlists personales creadas por el usuario
+      // ============================================================
+      match /playlists/{playlistId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          request.resource.data.id == playlistId;
+
+        match /songs/{songId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid) &&
+            request.resource.data.songId == songId;
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      // REFERIDOS — la reclamación y las dos recompensas se escriben juntas
+      // en una única transacción. Solo quien canjea el código puede crear
+      // ambos documentos, y cada cuenta solo puede canjearlo una vez.
+      match /referralClaims/{inviteeUid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          inviteeUid == uid &&
+          request.resource.data.keys().hasOnly(['inviteeUid', 'inviterUid', 'createdAt', 'rewardDays']) &&
+          request.resource.data.inviteeUid == uid &&
+          request.resource.data.inviterUid is string &&
+          request.resource.data.inviterUid != uid &&
+          exists(/databases/$(database)/documents/users/$(request.resource.data.inviterUid)) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.rewardDays == 5;
+        allow update, delete: if false;
+      }
+
+      match /referralRewards/{inviteeUid} {
+        allow read: if isOwner(uid);
+        allow create: if isSignedIn() &&
+          request.auth.uid == inviteeUid &&
+          uid != inviteeUid &&
+          request.resource.data.keys().hasOnly(['inviteeUid', 'inviterUid', 'createdAt', 'rewardDays']) &&
+          request.resource.data.inviteeUid == inviteeUid &&
+          request.resource.data.inviterUid == uid &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.rewardDays == 10 &&
+          existsAfter(/databases/$(database)/documents/users/$(inviteeUid)/referralClaims/$(inviteeUid)) &&
+          getAfter(/databases/$(database)/documents/users/$(inviteeUid)/referralClaims/$(inviteeUid)).data.inviterUid == uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // PUBLIC SONG LIKES — solo expone el total; cada usuario controla su documento.
+    match /songLikes/{songId}/users/{uid} {
+      allow read: if true;
+      allow create, delete: if isSignedIn() && request.auth.uid == uid;
+      allow update: if false;
+    }
+
+    // ============================================================
+    // COMMENTS (comentarios generales del sitio)
+    // ============================================================
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes', 'replies']));
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // NEWS (noticias)
+    // ============================================================
+    match /news/{document} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Banners de la portada: lectura pública, publicación exclusiva del admin.
+    match /homeBanners/{bannerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // NEWS COMMENTS (comentarios en noticias)
+    // ============================================================
+    match /newsComments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // ============================================================
+    // POSTS (foro)
+    // ============================================================
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    match /post_comments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // ============================================================
+    // PROFILE POSTS — "momentos" tipo IG dentro de la ficha del usuario
+    // (usado por addProfilePost / deleteProfilePost / listenProfilePosts /
+    // toggleProfilePostReaction en firebase-config.js). Antes no existía
+    // esta regla, así que estas funciones fallaban con permission-denied.
+    // ============================================================
+    match /profilePosts/{postId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes']));
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // PROFILE POST COMMENTS — comentarios en los "momentos" de perfil
+    // (usado por addProfilePostComment / listenProfilePostComments).
+    // ============================================================
+    match /profilePostComments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // PRODUCTS — el corazón del sistema de developers
+    // ============================================================
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() ||
+        (isDeveloper() && request.resource.data.authorId == request.auth.uid &&
+         !('paymentMethods' in request.resource.data));
+      allow update, delete: if isAdmin() ||
+        (isDeveloper() && resource.data.authorId == request.auth.uid &&
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['paymentMethods']));
+    }
+
+    match /discountCodes/{codeId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /discountCodeRequests/{requestId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly(['userId', 'username', 'email', 'creatorName', 'channelLink', 'reason', 'scope', 'productId', 'desiredPercent', 'status', 'requestedAt']) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.creatorName is string && request.resource.data.creatorName.size() >= 2 &&
+        request.resource.data.reason is string && request.resource.data.reason.size() >= 10 &&
+        (request.resource.data.scope == 'store' || request.resource.data.scope == 'product') &&
+        request.resource.data.desiredPercent is number && request.resource.data.desiredPercent >= 5 && request.resource.data.desiredPercent <= 90;
+      allow update, delete: if isAdmin();
+    }
+
+    // SPONSORS — publicaciones destacadas administradas desde el panel
+    match /sponsors/{sponsorId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // PRODUCT SPONSORS — sponsor destacado que se inserta entre los
+    // productos de la tienda (tarjeta con foto/descr/botón visitar o
+    // descargar). Publicación y reordenamiento exclusivos del admin,
+    // lectura pública (usado por getProductSponsors / addProductSponsor /
+    // updateProductSponsorPosition / deleteProductSponsor en
+    // firebase-config.js).
+    // ============================================================
+    match /productSponsors/{sponsorId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /product_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // ============================================================
+    // PRODUCT DOWNLOADS — registros de descargas de productos
+    // ============================================================
+    match /productDownloads/{downloadId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.uid;
+    }
+
+    // ============================================================
+    // SERVERS — servidores de Discord publicados por usuarios
+    // ============================================================
+    match /servers/{serverId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes']));
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // APP UPDATES (changelog) — mismo patrón que products
+    // ============================================================
+    match /appUpdates/{updateId} {
+      allow read: if true;
+      allow create: if isAdmin() ||
+        (isDeveloper() && request.resource.data.authorId == request.auth.uid);
+      allow update: if isAdmin() ||
+        (isDeveloper() && resource.data.authorId == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'dislikes']));
+      allow delete: if isAdmin() ||
+        (isDeveloper() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // DEVELOPER REQUESTS — solicitudes para ser developer
+    // ============================================================
+    match /developerRequests/{reqId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // NEXUS+ REQUESTS — solicitudes de acceso anticipado
+    // ============================================================
+    match /nexusPlusRequests/{reqId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // NEXUS+ PAID PURCHASES — comprobantes de planes de membresía
+    // ============================================================
+    match /nexusPlusPurchaseRequests/{requestId} {
+      function validNexusPlusPurchaseRequest() {
+        let data = request.resource.data;
+        return isSignedIn() &&
+          data.keys().hasOnly([
+            'userId', 'username', 'email', 'plan', 'planLabel', 'paymentMethod',
+            'paymentAccountName', 'payerFirstName', 'payerLastName', 'payerEmail',
+            'amountPaid', 'proofImage', 'status', 'createdAt'
+          ]) &&
+          data.userId == request.auth.uid &&
+          data.username is string && data.username.size() <= 80 &&
+          data.email is string && data.email.size() <= 160 &&
+          data.plan in ['weekly', 'monthly', 'quarterly', 'semiannual', 'yearly', 'triennial'] &&
+          data.planLabel in ['Semanal', 'Mensual', '3 meses', '6 meses', '12 meses', '3 años'] &&
+          data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 80 &&
+          data.paymentAccountName is string && data.paymentAccountName.size() >= 1 && data.paymentAccountName.size() <= 120 &&
+          data.payerFirstName is string && data.payerFirstName.size() >= 1 && data.payerFirstName.size() <= 80 &&
+          data.payerLastName is string && data.payerLastName.size() >= 1 && data.payerLastName.size() <= 100 &&
+          data.payerEmail is string && data.payerEmail.size() >= 3 && data.payerEmail.size() <= 160 &&
+          data.amountPaid is number && data.amountPaid > 0 && data.amountPaid <= 100000 &&
+          data.proofImage is string && data.proofImage.size() <= 160000 &&
+          data.proofImage.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
+          data.status == 'pending' && data.createdAt is number;
+      }
+
+      function validNexusPlusPurchaseReview() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let after = request.resource.data;
+        return isAdmin() && resource.data.status == 'pending' &&
+          changed.hasOnly(['status', 'reviewedAt', 'reviewedBy', 'reviewReason']) &&
+          after.status in ['approved', 'rejected'] &&
+          after.reviewedAt is number && after.reviewedBy == request.auth.uid &&
+          after.reviewReason is string;
+      }
+
+      allow create: if validNexusPlusPurchaseRequest();
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if validNexusPlusPurchaseReview();
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // NEXUS COIN PAID PURCHASES — comprobantes de paquetes de monedas
+    // ============================================================
+    match /nexusCoinPurchaseRequests/{requestId} {
+      function validNexusCoinPurchaseRequest() {
+        let data = request.resource.data;
+        let validPack =
+          (data.packKey == 'coins300' && data.packAmount == 300 && data.packLabel == '300 Nexus Coins') ||
+          (data.packKey == 'coins1000' && data.packAmount == 1000 && data.packLabel == '1,000 Nexus Coins') ||
+          (data.packKey == 'coins2500' && data.packAmount == 2500 && data.packLabel == '2,500 Nexus Coins') ||
+          (data.packKey == 'coins5000' && data.packAmount == 5000 && data.packLabel == '5,000 Nexus Coins') ||
+          (data.packKey == 'coins10000' && data.packAmount == 10000 && data.packLabel == '10,000 Nexus Coins') ||
+          (data.packKey == 'coins20000' && data.packAmount == 20000 && data.packLabel == '20,000 Nexus Coins');
+        return isSignedIn() &&
+          data.keys().hasOnly([
+            'userId', 'username', 'email', 'packKey', 'packAmount', 'packLabel',
+            'paymentMethod', 'paymentAccountName', 'payerFirstName', 'payerLastName',
+            'payerEmail', 'amountPaid', 'proofImage', 'status', 'createdAt'
+          ]) &&
+          data.userId == request.auth.uid &&
+          data.username is string && data.username.size() <= 80 &&
+          data.email is string && data.email.size() <= 160 &&
+          validPack &&
+          data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 80 &&
+          data.paymentAccountName is string && data.paymentAccountName.size() >= 1 && data.paymentAccountName.size() <= 120 &&
+          data.payerFirstName is string && data.payerFirstName.size() >= 1 && data.payerFirstName.size() <= 80 &&
+          data.payerLastName is string && data.payerLastName.size() >= 1 && data.payerLastName.size() <= 100 &&
+          data.payerEmail is string && data.payerEmail.size() >= 3 && data.payerEmail.size() <= 160 &&
+          data.amountPaid is number && data.amountPaid > 0 && data.amountPaid <= 100000 &&
+          data.proofImage is string && data.proofImage.size() <= 160000 &&
+          data.proofImage.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
+          data.status == 'pending' && data.createdAt is number;
+      }
+
+      function validNexusCoinPurchaseReview() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let after = request.resource.data;
+        return isAdmin() && resource.data.status == 'pending' &&
+          changed.hasOnly(['status', 'reviewedAt', 'reviewedBy']) &&
+          after.status in ['approved', 'rejected'] &&
+          after.reviewedAt is number && after.reviewedBy == request.auth.uid;
+      }
+
+      allow create: if validNexusCoinPurchaseRequest();
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if validNexusCoinPurchaseReview();
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // ACCOUNT RECOVERY REQUESTS — recuperación de cuenta (hackeo/olvido)
+    // (usado por addAccountRecoveryRequest / getMyAccountRecoveryStatus /
+    // dismissAccountRecoveryResult / getAccountRecoveryRequests /
+    // listenAccountRecoveryRequests / resolveAccountRecoveryRequest /
+    // reopenAccountRecoveryRequest / deleteAccountRecoveryRequest en
+    // firebase-config.js). Faltaba esta regla — por eso el panel admin
+    // tiraba "Missing or insufficient permissions" en Recuperar Cuentas.
+    // ============================================================
+    match /accountRecoveryRequests/{reqId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      // El admin puede resolver/reabrir (status) y borrar.
+      // El dueño solo puede "descartar" su propio resultado (ej. campo
+      // 'dismissed'), nunca tocar status ni ningún otro campo.
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed']));
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // CHAT REQUESTS — solicitudes de mensaje (estilo IG) cuando el
+    // destinatario tiene la mensajería restringida a sus seguidores.
+    // Usado por sendMessageRequest / listenIncomingMessageRequests /
+    // getMyPendingMessageRequest / respondMessageRequest en
+    // firebase-config.js. No existía esta regla — por eso el sistema
+    // de solicitudes fallaba en silencio con permission-denied.
+    // ============================================================
+    match /chatRequests/{reqId} {
+      allow read: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid is string &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0;
+
+      allow update: if isSignedIn() &&
+        (
+          // el destinatario acepta o rechaza
+          (resource.data.toUid == request.auth.uid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt', 'chatId']) &&
+            (request.resource.data.status == 'accepted' || request.resource.data.status == 'declined')) ||
+          // el remitente reenvía/actualiza el texto de su propia solicitud pendiente
+          (resource.data.fromUid == request.auth.uid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'createdAt']))
+        );
+
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.fromUid == request.auth.uid);
+    }
+
+    // ============================================================
+    // CAPTCHA COOLDOWNS — bloqueo de 3 días tras fallar el captcha
+    // de developer/nexus+ (checkCaptchaCooldown / registerCaptchaCooldown
+    // en firebase-config.js). El id del documento es "{uid}_{type}".
+    // Antes no existía esta regla y las escrituras fallaban en silencio.
+    // ============================================================
+    match /nexusPresence/{uid} {
+      allow read: if canManageBroadcastNotifications();
+      allow create, update: if isOwner(uid) &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'authProviders', 'lastActiveAt'
+        ]) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.authProviders is list &&
+        request.resource.data.authProviders.size() <= 5 &&
+        request.resource.data.lastActiveAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /captchaCooldowns/{cooldownId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        cooldownId == (request.auth.uid + '_' + request.resource.data.type);
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // BUG REPORTS — reportes de error enviados por usuarios
+    // ============================================================
+    // Esquema canónico usado por la app: type, targetUserId, reason,
+    // details, location, reporterId, createdAt, status.
+    // Se acepta tanto reporterId como userId para compatibilidad con
+    // clientes antiguos, pero se mantiene un mismo patrón en todas las
+    // colecciones para evitar conflictos con la web y la app.
+    match /profiles/{uid} {
+      allow read: if true;
+      allow create, update: if isOwner(uid) &&
+        request.resource.data.uid == uid &&
+                (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+        (!('username' in request.resource.data) || request.resource.data.username is string) &&
+        (!('bio' in request.resource.data) || request.resource.data.bio is string) &&
+        (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string || request.resource.data.photoUrl == null) &&
+        (!('bannerUrl' in request.resource.data) || request.resource.data.bannerUrl is string || request.resource.data.bannerUrl == null) &&
+        (!('avatar' in request.resource.data) || request.resource.data.avatar is string || request.resource.data.avatar == null) &&
+        (!('coverImage' in request.resource.data) || request.resource.data.coverImage is string || request.resource.data.coverImage == null);
+      allow delete: if isAdmin() || isOwner(uid);
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && (
+          (('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+          (('reporterId' in resource.data) && resource.data.reporterId == request.auth.uid) ||
+          (('uid' in resource.data) && resource.data.uid == request.auth.uid)
+        ));
+      allow create: if isSignedIn() &&
+        ((('userId' in request.resource.data) && request.resource.data.userId == request.auth.uid) ||
+         (('reporterId' in request.resource.data) && request.resource.data.reporterId == request.auth.uid) ||
+         (('uid' in request.resource.data) && request.resource.data.uid == request.auth.uid)) &&
+        (!('status' in request.resource.data) ||
+         request.resource.data.status == 'pending' ||
+         request.resource.data.status == 'open');
+      allow update, delete: if isAdmin();
+    }
+
+    match /bugReports/{reportId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && (
+          (('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+          (('reporterId' in resource.data) && resource.data.reporterId == request.auth.uid) ||
+          (('uid' in resource.data) && resource.data.uid == request.auth.uid)
+        ));
+      allow create: if isSignedIn() &&
+        ((('userId' in request.resource.data) && request.resource.data.userId == request.auth.uid) ||
+         (('reporterId' in request.resource.data) && request.resource.data.reporterId == request.auth.uid) ||
+         (('uid' in request.resource.data) && request.resource.data.uid == request.auth.uid)) &&
+        (!('status' in request.resource.data) ||
+         request.resource.data.status == 'pending' ||
+         request.resource.data.status == 'open');
+      allow update, delete: if isAdmin();
+    }
+
+    match /users/{uid}/reports/{reportId} {
+      allow read: if isAdmin() || (isSignedIn() && uid == request.auth.uid);
+      allow create: if isSignedIn() &&
+        uid == request.auth.uid &&
+        ((('userId' in request.resource.data) && request.resource.data.userId == request.auth.uid) ||
+         (('reporterId' in request.resource.data) && request.resource.data.reporterId == request.auth.uid) ||
+         (('uid' in request.resource.data) && request.resource.data.uid == request.auth.uid)) &&
+        (!('status' in request.resource.data) ||
+         request.resource.data.status == 'pending' ||
+         request.resource.data.status == 'open');
+      allow update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // ACTIVITY NOTIFICATIONS
+    // ============================================================
+    match /activity_notifications/{notifId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /broadcastNotifications/{notificationId} {
+      allow read: if true;
+      allow create, update, delete: if canManageBroadcastNotifications();
+    }
+
+    // ============================================================
+    // CHATS
+    // ============================================================
+    match /chats/{chatId} {
+      allow read, update: if isSignedIn() &&
+        request.auth.uid in resource.data.participantIds;
+      allow create: if isSignedIn() &&
+        request.auth.uid in request.resource.data.participantIds;
+
+      // ===== MENSAJES AUTOMÁTICOS DEL SISTEMA (Developer / Nexus+) =====
+      // El admin necesita poder LEER/LISTAR chats de "nexus-system" para que
+      // getOrCreateChat() encuentre o cree el chat (es una query, y Firestore
+      // exige que la regla de lectura se cumpla sin depender de si el admin
+      // es participante). Sin esto, la consulta fallaba con permission-denied
+      // antes de llegar siquiera a crear el chat o el mensaje.
+      allow read: if isAdmin();
+      // Permite que el admin cree o actualice el chat de la cuenta "nexus-system"
+      // con el usuario notificado, aunque el admin no sea participante del chat.
+      // (Usado por sendSystemMessage / reviewDeveloperRequest / reviewNexusPlusRequest
+      // en firebase-config.js. Antes no existía esta excepción y el mensaje
+      // automático fallaba en silencio con permission-denied.)
+      allow create: if isAdmin() &&
+        'nexus-system' in request.resource.data.participantIds;
+      allow update: if isAdmin() &&
+        'nexus-system' in resource.data.participantIds;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid;
+        // Permite que el admin escriba el mensaje automático en nombre de "nexus-system"
+        // (mismo motivo que la excepción de arriba en /chats/{chatId}).
+        allow create: if isAdmin() &&
+          request.resource.data.senderId == 'nexus-system';
+        allow update: if isSignedIn() && resource.data.senderId == request.auth.uid;
+        allow delete: if isAdmin() ||
+          (isSignedIn() && resource.data.senderId == request.auth.uid);
+      }
+    }
+
+    // ============================================================
+    // FOLLOWS
+    // ============================================================
+    match /follows/{followId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.followerUid;
+      allow delete: if isSignedIn() &&
+        request.auth.uid == resource.data.followerUid;
+    }
+
+    // ============================================================
+    // ARTIST SUBSCRIPTIONS (subcolección por artista) — lista de
+    // suscriptores de un artista, indexada por artistId/subscribers/uid
+    // ============================================================
+    match /artistSubscriptions/{artistId}/subscribers/{uid} {
+      allow read: if true;
+      allow create, delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ============================================================
+    // PROFILE VIEWS
+    // ============================================================
+    match /profileViews/{viewId} {
+      allow read: if true;
+      allow write: if isSignedIn() &&
+        request.auth.uid == request.resource.data.viewerUid;
+    }
+
+    // ============================================================
+    // SETTINGS (orden de productos, config global, playlist global
+    // del reproductor de música — solo el admin puede escribir aquí)
+    // ============================================================
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /festivityAssets/{assetId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // GAMES — juegos publicados por developers/admins
+    // ============================================================
+    match /games/{gameId} {
+      allow read: if true;
+      allow create: if isAdmin() ||
+        (isDeveloper() && request.resource.data.authorId == request.auth.uid);
+      allow update, delete: if isAdmin() ||
+        (isDeveloper() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // WEB - STORIES / SOCIAL / REELS (panel web + sitio social)
+    // ============================================================
+    match /stories/{storyId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])) ;
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ============================================================
+    // REELS — clips propios o embed de TikTok/YouTube Shorts
+    // ============================================================
+    match /reels/{reelId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid) ||
+        (isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'views', 'shares']));
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ============================================================
+    // REEL COMMENTS — comentarios en reels
+    // ============================================================
+    match /reel_comments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ============================================================
+    // REEL SHARES — registro de "quién compartió qué reel"
+    // ============================================================
+    match /reel_shares/{shareId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // ============================================================
+    // APP - SONG COMMENTS / REPRODUCTOR
+    // ============================================================
+    match /songComments/{commentId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.songId is string &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0 &&
+        (!('authorPhotoUrl' in request.resource.data) || request.resource.data.authorPhotoUrl is string || request.resource.data.authorPhotoUrl == null);
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])) ||
+        (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies']) &&
+          request.resource.data.replies is list &&
+          request.resource.data.replies.size() >= resource.data.replies.size());
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid);
+    }
+
+    // ============================================================
+    // CAROUSEL SLIDES — Imágenes dinámicas del carrusel de index.html
+    // ============================================================
+    match /carouselSlides/{slideId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ============================================================
+    // WEB - COMMUNITY REQUESTS / CONTRIBUTORS / SURVEYS / SPONSOR REQUESTS
+    // ============================================================
+    match /communityRequests/{reqId} {
+      // Cualquiera puede enviar su solicitud desde contributors.html
+      allow create: if true;
+      // Solo el Admin puede leerlas en el panel, aceptarlas (update) o rechazarlas (delete)
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // COMMUNITY CONTRIBUTORS — Creadores ya aceptados
+    // ============================================================
+    match /communityContributors/{contribId} {
+      // Cualquiera puede ver la lista de creadores aceptados
+      allow read: if true;
+      // Solo el admin puede añadir o quitar creadores de la lista oficial
+      allow write: if isAdmin();
+    }
+
+    // ============================================================
+    // SURVEYS — encuestas creadas y administradas por admins
+    // ============================================================
+    match /surveys/{surveyId} {
+      // Se pueden mostrar las encuestas sin iniciar sesión; votar sí requiere cuenta.
+      allow read: if true;
+
+      // El cliente solo puede crear encuestas con su propio UID y siendo admin.
+      allow create: if isAdmin() &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.active == true;
+
+      // Cerrar o eliminar encuestas queda reservado al admin.
+      allow update, delete: if isAdmin();
+
+      match /responses/{userId} {
+        // Un admin puede leer resultados; cada usuario solo puede leer su propia respuesta.
+        allow read: if isAdmin() || isOwner(userId);
+
+        // El documento usa el UID como ID, por lo que una segunda creación
+        // para la misma encuesta y cuenta es rechazada por Firestore.
+        allow create: if isOwner(userId) &&
+          get(/databases/$(database)/documents/surveys/$(surveyId)).data.active == true &&
+          request.resource.data.uid == request.auth.uid;
+
+        // Los votos son inmutables: no se pueden editar ni borrar desde el cliente.
+        allow update, delete: if false;
+      }
+    }
+
+    // ============================================================
+    // PRODUCT PURCHASE REQUESTS — comprobantes y entregas de productos
+    // ============================================================
+    match /productPurchaseRequests/{requestId} {
+      function productPath(productId) {
+        return /databases/$(database)/documents/products/$(productId);
+      }
+
+      function isCurrentProductDeveloper() {
+        return isDeveloper() &&
+          resource.data.productAuthorId == request.auth.uid &&
+          exists(productPath(resource.data.productId)) &&
+          get(productPath(resource.data.productId)).data.authorId == request.auth.uid;
+      }
+
+      function isProductRequestOwner() {
+        return isDeveloper() && resource.data.productAuthorId == request.auth.uid;
+      }
+
+      function validPurchaseRequest() {
+        let data = request.resource.data;
+        let productRef = productPath(data.productId);
+        return isSignedIn() &&
+          data.keys().hasOnly([
+            'userId', 'username', 'email', 'paymentAccountName', 'payerFirstName',
+            'payerLastName', 'payerEmail', 'amountPaid', 'productId', 'productName',
+            'productPrice', 'productAuthorId', 'proofImage', 'chatId', 'status',
+            'developerStatus', 'createdAt'
+          ]) &&
+          data.userId == request.auth.uid &&
+          data.username is string && data.username.size() <= 80 &&
+          data.email is string && data.email.size() <= 160 &&
+          data.paymentAccountName is string && data.paymentAccountName.size() >= 1 && data.paymentAccountName.size() <= 120 &&
+          data.payerFirstName is string && data.payerFirstName.size() >= 1 && data.payerFirstName.size() <= 80 &&
+          data.payerLastName is string && data.payerLastName.size() >= 1 && data.payerLastName.size() <= 100 &&
+          data.payerEmail is string && data.payerEmail.size() >= 3 && data.payerEmail.size() <= 160 &&
+          data.amountPaid is number && data.amountPaid > 0 && data.amountPaid <= 100000 &&
+          data.productId is string && data.productId.size() > 0 &&
+          data.productName is string && data.productName.size() > 0 && data.productName.size() <= 160 &&
+          data.productPrice is string && data.productPrice.size() <= 60 &&
+          data.productAuthorId is string &&
+          exists(productRef) &&
+          data.productAuthorId == get(productRef).data.get('authorId', '') &&
+          data.proofImage is string && data.proofImage.size() <= 160000 &&
+          data.proofImage.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
+          data.status == 'pending' &&
+          data.developerStatus == 'pending' &&
+          data.createdAt is number;
+      }
+
+      function validAdminReview() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let after = request.resource.data;
+        return isAdmin() && resource.data.status == 'pending' &&
+          changed.hasOnly(['status', 'reviewedAt', 'reviewedBy', 'reviewReason', 'productLink']) &&
+          after.status in ['approved', 'rejected'] &&
+          after.reviewedBy == request.auth.uid &&
+          after.reviewedAt is number &&
+          after.reviewReason is string &&
+          (after.status != 'approved' ||
+            (after.productLink is string && after.productLink.matches('^https?://.+')));
+      }
+
+      function validDeveloperReview() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let after = request.resource.data;
+        return isCurrentProductDeveloper() &&
+          resource.data.get('developerReviewedAt', null) == null &&
+          resource.data.get('developerStatus', 'pending') == 'pending' &&
+          changed.hasOnly([
+            'developerStatus', 'developerReviewedAt', 'developerReviewedBy',
+            'developerReviewReason', 'developerProductLink'
+          ]) &&
+          after.developerStatus in ['approved', 'rejected'] &&
+          after.developerReviewedAt is number &&
+          after.developerReviewedBy == request.auth.uid &&
+          after.developerReviewReason is string &&
+          (after.developerStatus != 'approved' ||
+            (after.developerProductLink is string && after.developerProductLink.matches('^https?://.+')));
+      }
+
+      allow create: if validPurchaseRequest();
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        isProductRequestOwner();
+      allow update: if validAdminReview() || validDeveloperReview();
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // SPONSOR REQUESTS — Solicitudes de sponsors enviadas por usuarios
+    // ============================================================
+    match /sponsorRequests/{reqId} {
+      // Los usuarios autenticados pueden crear sus solicitudes y ver las suyas
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // ============================================================
+    // COIN GRANTS LOG — auditoría de Nexus Coins otorgadas/quitadas
+    // por el admin desde el panel (adminGiveNexusCoins en
+    // firebase-config.js). Antes no existía esta regla, así que el
+    // addDoc de auditoría fallaba en silencio (iba en un try/catch
+    // que no rompía el flujo, pero el log nunca se guardaba).
+    // ============================================================
+    match /coin_grants_log/{logId} {
+      allow read, write: if isAdmin();
+    }
+    // NEXUSMUSIC COMMUNITY: insert inside match /databases/{database}/documents
+    // Separate from legacy isAdmin(): verified owner account only.
+    function nmForumOwner() {
+      return request.auth != null && request.auth.token.email == 'santhiagocaro05@gmail.com' && request.auth.token.email_verified == true;
+    }
+    function nmText(v, max) { return v is string && v.size() <= max; }
+    function nmURL(v) { return nmText(v, 2048) && (v == '' || v.matches('^https://[^ ]+$')); }
+    function nmListeningEnabled(uid) {
+      return exists(/databases/$(database)/documents/nexusMusicProfiles/$(uid)) && get(/databases/$(database)/documents/nexusMusicProfiles/$(uid)).data.shareListening == true;
+    }
+    match /nexusMusicProfiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasAll(['name','photo','bio','shareListening','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['name','photo','bio','shareListening','updatedAt']) &&
+        nmText(request.resource.data.name,32) && request.resource.data.name.size() > 0 &&
+        nmURL(request.resource.data.photo) && nmText(request.resource.data.bio,500) &&
+        request.resource.data.shareListening is bool && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /nexusMusicListening/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || (nmListeningEnabled(uid) && resource.data.updatedAt > request.time - duration.value(90, 's')));
+      allow create, update: if request.auth != null && request.auth.uid == uid && nmListeningEnabled(uid) &&
+        request.resource.data.keys().hasAll(['title','artist','artwork','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['title','artist','artwork','updatedAt']) &&
+        nmText(request.resource.data.title,200) && request.resource.data.title.size() > 0 &&
+        nmText(request.resource.data.artist,160) && nmURL(request.resource.data.artwork) && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /nexusMusicForum/{postId} {
+      allow read: if request.auth != null;
+      allow create: if nmForumOwner() && request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.keys().hasAll(['authorId','kind','title','text','url','image','createdAt']) &&
+        request.resource.data.keys().hasOnly(['authorId','kind','title','text','url','image','createdAt']) &&
+        request.resource.data.kind in ['news','apk','update','photo'] &&
+        nmText(request.resource.data.title,140) && request.resource.data.title.size() > 0 &&
+        nmText(request.resource.data.text,5000) && request.resource.data.text.size() > 0 &&
+        nmURL(request.resource.data.url) && nmURL(request.resource.data.image) &&
+        (request.resource.data.kind != 'apk' || request.resource.data.url != '') && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if nmForumOwner();
+      match /comments/{commentId} {
+        allow read: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId));
+        allow create: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId)) &&
+          request.resource.data.keys().hasAll(['authorId','text','createdAt']) &&
+          request.resource.data.keys().hasOnly(['authorId','text','createdAt']) &&
+          request.resource.data.authorId == request.auth.uid && nmText(request.resource.data.text,1500) &&
+          request.resource.data.text.size() > 0 && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if nmForumOwner() || (request.auth != null && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+  }
+}

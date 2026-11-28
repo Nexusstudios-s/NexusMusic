@@ -1,0 +1,52 @@
+    // NEXUSMUSIC COMMUNITY: insert inside match /databases/{database}/documents
+    // Separate from legacy isAdmin(): verified owner account only.
+    function nmForumOwner() {
+      return request.auth != null && request.auth.token.email == 'santhiagocaro05@gmail.com' && request.auth.token.email_verified == true;
+    }
+    function nmText(v, max) { return v is string && v.size() <= max; }
+    function nmURL(v) { return nmText(v, 2048) && (v == '' || v.matches('^https://[^ ]+$')); }
+    function nmListeningEnabled(uid) {
+      return exists(/databases/$(database)/documents/nexusMusicProfiles/$(uid)) && get(/databases/$(database)/documents/nexusMusicProfiles/$(uid)).data.shareListening == true;
+    }
+    match /nexusMusicProfiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasAll(['name','photo','bio','shareListening','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['name','photo','bio','shareListening','updatedAt']) &&
+        nmText(request.resource.data.name,32) && request.resource.data.name.size() > 0 &&
+        nmURL(request.resource.data.photo) && nmText(request.resource.data.bio,500) &&
+        request.resource.data.shareListening is bool && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /nexusMusicListening/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || (nmListeningEnabled(uid) && resource.data.updatedAt > request.time - duration.value(90, 's')));
+      allow create, update: if request.auth != null && request.auth.uid == uid && nmListeningEnabled(uid) &&
+        request.resource.data.keys().hasAll(['title','artist','artwork','updatedAt']) &&
+        request.resource.data.keys().hasOnly(['title','artist','artwork','updatedAt']) &&
+        nmText(request.resource.data.title,200) && request.resource.data.title.size() > 0 &&
+        nmText(request.resource.data.artist,160) && nmURL(request.resource.data.artwork) && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /nexusMusicForum/{postId} {
+      allow read: if request.auth != null;
+      allow create: if nmForumOwner() && request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.keys().hasAll(['authorId','kind','title','text','url','image','createdAt']) &&
+        request.resource.data.keys().hasOnly(['authorId','kind','title','text','url','image','createdAt']) &&
+        request.resource.data.kind in ['news','apk','update','photo'] &&
+        nmText(request.resource.data.title,140) && request.resource.data.title.size() > 0 &&
+        nmText(request.resource.data.text,5000) && request.resource.data.text.size() > 0 &&
+        nmURL(request.resource.data.url) && nmURL(request.resource.data.image) &&
+        (request.resource.data.kind != 'apk' || request.resource.data.url != '') && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if nmForumOwner();
+      match /comments/{commentId} {
+        allow read: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId));
+        allow create: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId)) &&
+          request.resource.data.keys().hasAll(['authorId','text','createdAt']) &&
+          request.resource.data.keys().hasOnly(['authorId','text','createdAt']) &&
+          request.resource.data.authorId == request.auth.uid && nmText(request.resource.data.text,1500) &&
+          request.resource.data.text.size() > 0 && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if nmForumOwner() || (request.auth != null && resource.data.authorId == request.auth.uid);
+      }
+    }

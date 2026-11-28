@@ -1,0 +1,16 @@
+NEXUSMUSIC COMMUNITY — ACTIVACIÓN EN FIREBASE
+
+El foro y perfil ampliado utilizan el mismo proyecto Firebase Authentication / Firestore que el ZIP original.
+1. Abre Firebase Console > Firestore Database > Reglas.
+2. Copia SOLO el contenido de community.rules.fragment dentro de tu bloque existente:
+   match /databases/{database}/documents { ... }
+   No reemplaces todas las reglas de Nexus Forge. Haz copia de seguridad y revisa que no haya un match global permisivo.
+3. Publica. No es necesario crear colecciones a mano: se crean al guardar la primera publicación o perfil.
+4. El correo del propietario es el correo verificado que ya aparece en tus reglas compartidas. El mismo valor aparece en community-data.js y en el fragmento. Si cambias de propietario, cambia ambos. La autorización real está en Firestore, no en la interfaz.
+5. Inicia sesión como ese propietario verificado, entra a /android#comunidad. Publica noticias, APK (URL HTTPS), actualizaciones o fotos (URL HTTPS directa). Otros miembros autenticados pueden comentar y visitar perfiles, no publicar anuncios. Los usuarios pueden eliminar comentarios propios. El propietario puede eliminar publicaciones y comentarios. Firestore no elimina automáticamente subcolecciones al borrar una publicación: quedan inaccesibles por las reglas, pero pueden limpiarse desde Firebase Console.
+6. En /profile, guarda nombre, foto, descripción y la preferencia de compartir música. Es opcional y desactivada por defecto. Solo publica actividad del reproductor web, no de Android. Las preferencias de aspecto son locales al navegador y no cambian el tema del reproductor.
+7. Se incluye firestore.community.rules.review, una propuesta COMPLETA basada en las reglas recibidas, con una corrección anterior de creación de perfiles. No es una copia de tus reglas en producción. No la publiques sin comparar cambios; el fragmento es la opción recomendada.
+8. Las reglas originales de Nexus Forge tienen permisos amplios en otras colecciones (por ejemplo lectura de /users). Este ZIP no los cambia, ni garantiza privacidad de otras aplicaciones. Revisa esos permisos por separado.
+9. Antes de producción, prueba en Firebase con dos cuentas: propietario verificado y usuario normal. Comprueba que usuario normal no pueda crear publicaciones, que sí pueda comentar, que no pueda modificar perfiles ajenos y que la presencia privada no sea legible por otros.
+
+El ZIP no modifica tu Firebase real. No contiene credenciales de servicio privadas. Las fotos se enlazan por HTTPS; no se añadió Firebase Storage ni carga directa de archivos. No se ejecutó el emulador de Firestore ni se validó la autenticación real.
