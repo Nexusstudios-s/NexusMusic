@@ -1,2 +1,3 @@
-import {ready,onAuthStateChanged,auth} from './auth-core.js';
-const paint=u=>document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=u?'/profile':'/login';{const label=u?'Mi cuenta':'Iniciar sesión';if(window.nexusSetText)window.nexusSetText(a,label);else a.textContent=label}});ready.then(paint).catch(()=>{});onAuthStateChanged(auth,paint);
+import {ready,onAuthStateChanged,auth,readProfile} from './auth-core.js';
+import {paintAvatar,identity} from './avatar.js';
+let generation=0;async function paint(u){const g=++generation;let p={};if(u)try{p=await readProfile(u)}catch{}if(g!==generation)return;const i=identity(u||{},p);document.querySelectorAll('[data-account-link]').forEach(a=>{a.href=u?'/profile':'/login';const label=u?'Mi cuenta':'Iniciar sesión';a.setAttribute('aria-label',label);a.title=label;a.classList.remove('has-photo');if(u&&i.photo){paintAvatar(a,i.name,i.photo)}else{a.dataset.avatarRequest='';if(window.nexusSetText)window.nexusSetText(a,label);else a.textContent=label}})}ready.then(paint).catch(()=>{});onAuthStateChanged(auth,paint);
