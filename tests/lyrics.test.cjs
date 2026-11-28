@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const handler = require('../api/lyrics.js');
+const handler = require('../api/lyrics.js').rawHandler;
 
 async function request(query, rows) {
   const originalFetch = global.fetch;
