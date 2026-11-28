@@ -1,3 +1,4 @@
+import {ensureProfile} from './auth-core.js';
 import { getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   createUserWithEmailAndPassword,
@@ -36,7 +37,7 @@ import {
   var signOutButton = document.getElementById('nexus-account-sign-out');
   var syncButton = document.getElementById('nexus-account-sync');
   var accountName = document.getElementById('nexus-account-name');
-  var localLibraryKey = 'nexusmusic.web.library.v1';
+  var localLibraryKey = 'nexusmusic.web.library.v1.' + window.NEXUS_ACTIVE_UID;
   var cloudLibraryKeyPrefix = 'nexusmusic.web.cloud-library.v1.';
   var user = null;
   var authentication = null;
@@ -264,21 +265,6 @@ import {
     await deleteDoc(doc(database, 'users', user.uid, 'nexusLibrary', songId));
   }
 
-  async function ensureProfile(account, displayName) {
-    var reference = doc(database, 'users', account.uid);
-    var saved = await getDoc(reference);
-    if (saved.exists()) return;
-    await setDoc(reference, {
-      uid: account.uid,
-      displayName: displayName || account.displayName || (account.email || 'Nexus').split('@')[0],
-      email: account.email || null,
-      photoUrl: account.photoURL || null,
-      nexusPlus: false,
-      isDeveloper: false,
-      updatedAt: serverTimestamp()
-    });
-  }
-
   async function authenticate(createAccount) {
     if (busy) return;
     var email = emailInput.value.trim();
@@ -425,6 +411,7 @@ import {
       setBusy(true);
       try {
         await signOut(auth);
+        location.replace("/login");
         showStatus('Sesión cerrada.', false);
       } catch (error) {
         console.error('No se pudo cerrar la sesión Nexus.', error);

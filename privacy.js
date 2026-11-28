@@ -13,7 +13,7 @@
 
       "hero.eyebrow": "Legal · NexusMusic",
       "hero.title": "Your music, with nobody looking over your shoulder",
-      "hero.lead": "We don't ask for an account to listen, there are no ad trackers, and the stats we collect are anonymous and can be turned off. Here's everything, in plain language.",
+      "hero.lead": "The Android app supports listening without an account for compatible features. The NexusMusic website requires you to sign in with your Nexus account.",
       "hero.updated": "Last updated: September 2026",
       "hero.scope": "Applies to the app and this website",
 
@@ -35,8 +35,8 @@
 
       "res.h": "Quick summary",
       "res.p": "If you don't want to read the whole document, this is the essentials:",
-      "res.c1.b": "No mandatory account",
-      "res.c1.s": "The Nexus Forge account and the YouTube Music login are optional.",
+      "res.c1.b": "Nexus account on the web",
+      "res.c1.s": "The website requires sign-in. On Android, a Nexus account enables compatible sync features.",
       "res.c2.b": "No advertising",
       "res.c2.s": "There are no ads or ad networks: there's nobody to share your data with for that.",
       "res.c3.b": "Anonymous, switchable stats",
@@ -53,7 +53,7 @@
       "dat.p2": "We don't collect precise location, contacts, or access files beyond what's needed for downloads.",
 
       "acc.h": "Nexus Forge account and YouTube Music login",
-      "acc.p": "Signing in is optional and only activates if you choose it from the app:",
+      "acc.p": "On the web you need to sign in with your Nexus account through Firebase Authentication. On Android, signing in enables compatible features:",
       "acc.li1": "<strong>With your Nexus Forge account:</strong> your library is saved in the Nexus Forge cloud, along with comments you leave on songs and artists you follow. It's managed by Nexus Forge (Nexus Studios), the project owner.",
       "acc.li2": "<strong>With your YouTube Music account:</strong> used only to show your existing playlists, likes and history, just like the official app. We don't access your email or Google data beyond your music library.",
       "acc.p2": "You can log out or delete your Nexus Forge account at any time from the app or the Nexus Forge website.",
@@ -96,7 +96,7 @@
       "der.li1": "<strong>Turn off stats:</strong> from Settings → Privacy, at any time.",
       "der.li2": "<strong>Delete your Nexus Forge account:</strong> removes your cloud library, comments and associated data.",
       "der.li3": "<strong>Delete local data:</strong> by uninstalling the app or clearing its storage from your system settings.",
-      "der.li4": "<strong>Use the app without leaving any account trace:</strong> it's the default mode; nothing forces you to log in.",
+      "der.li4": "Use compatible Android features without signing in. The website requires a Nexus account.",
 
       "cam.h": "Changes to this policy",
       "cam.p": "If this policy changes in a relevant way, it will be reflected in the \"last updated\" date above and, when the change is significant, it will be announced inside the app or in the website changelog.",
@@ -116,7 +116,7 @@
 
       "hero.eyebrow": "Legal · NexusMusic",
       "hero.title": "Sua música, sem ninguém olhando por cima do ombro",
-      "hero.lead": "Não pedimos conta para ouvir, não há rastreadores de publicidade e as estatísticas coletadas são anônimas e podem ser desligadas. Aqui está tudo, em linguagem simples.",
+      "hero.lead": "O aplicativo Android permite ouvir sem conta nos recursos compatíveis. A web do NexusMusic exige login com sua conta Nexus.",
       "hero.updated": "Última atualização: setembro de 2026",
       "hero.scope": "Aplica-se ao app e a este site",
 
@@ -138,8 +138,8 @@
 
       "res.h": "Resumo rápido",
       "res.p": "Se você não quer ler o documento inteiro, isto é o essencial:",
-      "res.c1.b": "Sem conta obrigatória",
-      "res.c1.s": "A conta da Nexus Forge e o login do YouTube Music são opcionais.",
+      "res.c1.b": "Conta Nexus na web",
+      "res.c1.s": "A web exige login. No Android, uma conta Nexus habilita recursos compatíveis de sincronização.",
       "res.c2.b": "Sem publicidade",
       "res.c2.s": "Não há anúncios nem redes publicitárias: não há com quem compartilhar seus dados para isso.",
       "res.c3.b": "Estatísticas anônimas e desligáveis",
@@ -156,7 +156,7 @@
       "dat.p2": "Não coletamos localização precisa, contatos, nem acesso a arquivos além do necessário para os downloads.",
 
       "acc.h": "Conta da Nexus Forge e login do YouTube Music",
-      "acc.p": "Entrar é opcional e só se ativa se você escolher no app:",
+      "acc.p": "Na web, é necessário entrar com sua conta Nexus pelo Firebase Authentication. No Android, o login habilita recursos compatíveis:",
       "acc.li1": "<strong>Com sua conta da Nexus Forge:</strong> sua biblioteca é salva na nuvem do ecossistema Nexus Forge, junto com comentários que você deixa nas músicas e os artistas que segue. É administrado pela Nexus Forge (Nexus Studios), proprietária do projeto.",
       "acc.li2": "<strong>Com sua conta do YouTube Music:</strong> é usada só para mostrar suas playlists, curtidas e histórico existentes, igual ao app oficial. Não acessamos seu e-mail nem dados do Google além da sua biblioteca musical.",
       "acc.p2": "Você pode sair ou apagar sua conta da Nexus Forge a qualquer momento pelo app ou pelo site da Nexus Forge.",
@@ -199,7 +199,7 @@
       "der.li1": "<strong>Desligar estatísticas:</strong> em Ajustes → Privacidade, a qualquer momento.",
       "der.li2": "<strong>Apagar sua conta da Nexus Forge:</strong> elimina sua biblioteca na nuvem, comentários e dados associados.",
       "der.li3": "<strong>Apagar dados locais:</strong> desinstalando o app ou limpando seu armazenamento nos ajustes do sistema.",
-      "der.li4": "<strong>Usar o app sem deixar rastro de conta:</strong> é o modo padrão; nada te obriga a entrar.",
+      "der.li4": "Use recursos compatíveis do Android sem entrar. A web exige uma conta Nexus.",
 
       "cam.h": "Mudanças nesta política",
       "cam.p": "Se esta política mudar de forma relevante, isso vai aparecer na data de \"última atualização\" acima e, quando a mudança for significativa, será avisado dentro do app ou no registro de mudanças do site.",

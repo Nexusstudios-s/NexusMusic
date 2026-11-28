@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),dialog=$('discord-dialog');if(!dialog)return;
-const KEY='nexus.discord.enabled.v2', endpoint='http://127.0.0.1:17845/presence';
+const KEY='nexus.discord.enabled.v2.'+window.NEXUS_ACTIVE_UID, endpoint='http://127.0.0.1:17845/presence';
 const tab=globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now();
 let enabled=false,busy=false,timer=null,epoch=0,lastState='off';
 try{enabled=localStorage.getItem(KEY)==='1';}catch{}

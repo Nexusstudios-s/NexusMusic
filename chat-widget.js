@@ -90,11 +90,9 @@
       var outgoing = history.slice(-11);
       outgoing.push({ role: 'user', content: content });
       try {
-        var apiKey = String(window.NEXUS_CHAT_API_KEY || '').trim();
-        if (!apiKey) throw new Error('Falta configurar la clave del chat en el HTML.');
-        var response = await fetch('/api/nexus-chat', {
+        var response = await window.nexusFetch('/api/nexus-chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + apiKey },
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           cache: 'no-store',
           body: JSON.stringify({ messages: outgoing }),
           signal: AbortSignal.timeout(30_000)

@@ -2,7 +2,15 @@
   "name": "nexusmusic-innertube",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": "22.x" },
-  "scripts": { "test": "node --test tests/*.test.cjs" },
-  "dependencies": { "youtubei.js": "18.3.0" }
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build": "node build.cjs && node google-translate-build.cjs",
+    "preview": "node build.cjs && node preview.cjs"
+  },
+  "dependencies": {
+    "youtubei.js": "18.3.0"
+  }
 }

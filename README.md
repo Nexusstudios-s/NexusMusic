@@ -1,10 +1,24 @@
-# NexusMusic Obsidian + Discord automático
+# NexusMusic — Web Player / Mint Edition
 
-## Publicar en Vercel
-1. Extrae el ZIP y copia su contenido a la raíz del proyecto, incluyendo `api/`. Mantén tu carpeta `assets/` original: en particular `assets/Nexus-logo.png` (no venía adjunta en los archivos). La marca de portada y reproductor apunta a ese PNG.
-2. Framework preset: Other. Node.js 22.x. Install Command: `npm install` (o el predeterminado de Vercel). Build Command y Output Directory sin personalizar. Vercel instala `youtubei.js` desde el package.json raíz. No necesitas variables de entorno para la búsqueda. No publiques si la instalación de dependencias falla. Mantén `version.json` actualizado según tu APK.
-3. Redeploy y recarga con Ctrl+Shift+R. Prueba `/listen?web=1` y `/api/music-search?q=blinding%20lights`.
+## Publicación en Vercel
+1. Extrae el ZIP. La raíz del proyecto debe contener `package.json`, `vercel.json`, `api/`, `lib/`, `build.cjs` y los HTML. No subas solo `public/`.
+2. Framework Other, Node.js 22.x. Build Command `npm run build`, Output Directory `public` (ya configurados). Install Command predeterminado `npm install`. El build solo publica una lista explícita de páginas, recursos y scripts del navegador. No publica reglas, tests, ni módulos del servidor.
+3. Firebase Console → Authentication → Sign-in method: habilita Email/Password y Google si no están activos. En Settings → Authorized domains agrega el dominio real de Vercel (y tu dominio personalizado si corresponde). Se usa el mismo proyecto Firebase de Nexus Forge y Android. No hace falta una service account en el navegador.
+4. En Vercel → Settings → Environment Variables, configura `NEXUS_API_KEY` con una clave nueva de Nexus Forma para el chat. La clave previa estaba expuesta en el HTML original; revócala. Sin esta variable, solo el chat de ayuda devuelve 503.
+5. Redeploy, recarga con Ctrl+Shift+R y comprueba `/`, `/login`, `/listen?web=1`, `/profile`, `/docs`, `/politica`. Vercel redirige URLs `.html` gracias a `cleanUrls`. Prueba crear una cuenta, acceder con una existente, cerrar sesión y abrir una canción. Una petición anónima a `/api/music-search?q=music` debe devolver 401.
 
+## Firebase / reglas
+- La biblioteca usa la subcolección existente `/users/{uid}/nexusLibrary/{songId}`. No se requiere una colección nueva. El perfil se crea sin privilegios y sin sobrescribir uno existente. El nombre/foto se actualizan en Auth y se intenta guardar en Firestore sin tocar roles.
+- `security/firestore-create.patch` y `security/firestore.rules.review` son una propuesta de corrección de la regla original de creación de usuarios; **no se despliegan automáticamente**. La regla original permite que un usuario cree su propio perfil con `isAdmin: true`, lo que puede escalar privilegios. Revisa primero los registros administrativos existentes, y migra altas administrativas al servidor o consola de Firebase; la otra web contiene código que intenta asignar administradores desde el cliente y la corrección bloqueará esa creación. Haz copia de las reglas actuales y prueba en Emulator antes de publicar. Las reglas originales también tienen otras superficies que requieren una auditoría aparte, por ejemplo lectura pública de perfiles y cambios de economía.
+- El reproductor exige una sesión Firebase en el navegador antes de montar el DOM y las API protegidas verifican el ID token con Identity Toolkit, con el proyecto y UID esperados. Las API de terceros conservan sus propias reglas. El reproductor y el JavaScript del navegador no son secretos y no pueden hacerse invisibles: los módulos del backend y las credenciales privadas quedan en el servidor. No se bloquean herramientas de desarrollador.
+- Los datos locales del reproductor y el audio importado están separados por UID. Al detectar datos antiguos sin cuenta se ofrece una migración explícita; se conserva el almacenamiento previo. Si el navegador no permite enumerar bases IndexedDB, quizá debas volver a importar los archivos de audio. Las listas, historial y favoritos siguen siendo locales; la biblioteca compatible sincroniza con Firestore. No se garantiza acceso offline en un primer inicio de sesión sin red.
+- Una petición externa que antes usaba `/api/music-search`, `/api/lyrics`, `/api/rooms` o `/api/nexus-chat` sin autenticación necesitará ahora un token Firebase válido. El servicio externo de salas y el acompañante Discord no se han modificado.
+
+## Pruebas de esta edición
+- `npm run build` correcto; `npm test`: 16/16. Se corrigió un cierre de llave faltante en un JSON de prueba original, no se cambió el motor de búsqueda por ese motivo.
+- Se comprobó sintaxis JavaScript. El entorno bloqueó la navegación Chromium, por lo que no se pudo completar la verificación visual en navegador ni probar Firebase/proveedores reales. Verifica el despliegue antes de sustituir producción.
+
+## Documentación anterior (referencia de funciones; usa las instrucciones de despliegue nuevas arriba)
 ## Chat de ayuda Nexus Forma
 - En Vercel → Project → Settings → Environment Variables, define `NEXUS_API_KEY` con una clave nueva de Nexus Forma. No la pongas en HTML, JavaScript, Git ni en el APK. Revoca cualquier clave que se haya compartido en un chat o captura y crea otra antes de desplegar.
 - El proxy usa el modelo `Nexus-Nova`.

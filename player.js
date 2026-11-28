@@ -14,20 +14,6 @@
 (function () {
   "use strict";
 
-  if (document.body.classList.contains("music-app")) {
-    var backgroundVideo = document.createElement("video");
-    backgroundVideo.className = "music-app__background-video";
-    backgroundVideo.src = "https://cdn.discordapp.com/attachments/1550670038594363527/1574988106354917516/112722-695433093.mp4?ex=6b07a57a&is=6b0653fa&hm=209fb80b02422c72259c8846b44bcb1ffcbf527461b1a3eaf330f8cf3142dafd&";
-    backgroundVideo.autoplay = true;
-    backgroundVideo.muted = true;
-    backgroundVideo.loop = true;
-    backgroundVideo.playsInline = true;
-    backgroundVideo.preload = "auto";
-    backgroundVideo.setAttribute("aria-hidden", "true");
-    backgroundVideo.tabIndex = -1;
-    document.body.prepend(backgroundVideo);
-  }
-
   var chatWidgetScript = document.createElement("script");
   chatWidgetScript.src = "chat-widget.js?v=nexus-forma-chat3-html";
   chatWidgetScript.async = true;
@@ -38,19 +24,7 @@
   accountStyles.href = "nexus-account.css?v=nexus-account2";
   document.head.appendChild(accountStyles);
 
-  var firebaseConfigScript = document.createElement("script");
-  firebaseConfigScript.src = "firebase-web-config.js?v=nexus-account2";
-  firebaseConfigScript.onload = function () {
-    import("./nexus-account.js?v=nexus-account2").catch(function (error) {
-      console.error("No se pudo cargar el inicio de sesión de NexusMusic.", error);
-      setStatus("No se pudo cargar el inicio de sesión. Comprueba tu conexión e inténtalo de nuevo.", true);
-    });
-  };
-  firebaseConfigScript.onerror = function (error) {
-    console.error("No se pudo cargar firebase-web-config.js.", error);
-    setStatus("No se pudo cargar la configuración de Firebase Web.", true);
-  };
-  document.head.appendChild(firebaseConfigScript);
+  import("./nexus-account.js?v=3").catch(function () { setStatus("No se pudo cargar la sincronización de cuenta.", true); });
 
   var serviceWorkerReady = null;
   if ("serviceWorker" in navigator &&
@@ -336,16 +310,16 @@
     settings: "Ajustes"
   };
   var storageKeys = {
-    queue: "nexusmusic.web.queue.v1",
-    recent: "nexusmusic.web.recent.v1",
-    library: "nexusmusic.web.library.v1",
-    favorites: "nexusmusic.web.favorites.v1",
-    playlists: "nexusmusic.web.playlists.v1"
+    queue: "nexusmusic.web.queue.v1" + "." + window.NEXUS_ACTIVE_UID,
+    recent: "nexusmusic.web.recent.v1" + "." + window.NEXUS_ACTIVE_UID,
+    library: "nexusmusic.web.library.v1" + "." + window.NEXUS_ACTIVE_UID,
+    favorites: "nexusmusic.web.favorites.v1" + "." + window.NEXUS_ACTIVE_UID,
+    playlists: "nexusmusic.web.playlists.v1" + "." + window.NEXUS_ACTIVE_UID
   };
   var videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
   var discordHosts = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
   var prefDefaults={color:'aurora',playerDesign:'aurora',dynamic:true,glass:true,blur:true,motion:true,autoplay:true,repeat:false,shuffle:false,speed:'1',volume:70,dataSaver:false,persistentQueue:true,stopAfterCurrent:false,autoSavePlayed:false,autoLyrics:false};
-  var prefs=Object.assign({},prefDefaults);try{var savedPrefs=JSON.parse(localStorage.getItem('nexus.player.settings.v1')||'{}');Object.keys(prefDefaults).forEach(function(k){if(typeof savedPrefs[k]===typeof prefDefaults[k])prefs[k]=savedPrefs[k];});}catch(_){}
+  var prefs=Object.assign({},prefDefaults);try{var savedPrefs=JSON.parse(localStorage.getItem('nexus.player.settings.v1.'+window.NEXUS_ACTIVE_UID)||'{}');Object.keys(prefDefaults).forEach(function(k){if(typeof savedPrefs[k]===typeof prefDefaults[k])prefs[k]=savedPrefs[k];});}catch(_){}
   var maxQueueSize = 100;
   var queue = prefs.persistentQueue ? readStoredList(storageKeys.queue, maxQueueSize) : [];
   var recent = readStoredList(storageKeys.recent, 50);
@@ -381,9 +355,9 @@
   var roomSuppressedUntil = 0;
   var roomLastAction = "";
   var roomChat = [];
-  var roomNameKey = "nexusmusic.web.room-name.v1";
-  var roomAvatarKey = "nexusmusic.web.room-avatar.v1";
-  var roomInstallKey = "nexusmusic.web.room-install.v1";
+  var roomNameKey = "nexusmusic.web.room-name.v1" + "." + window.NEXUS_ACTIVE_UID;
+  var roomAvatarKey = "nexusmusic.web.room-avatar.v1" + "." + window.NEXUS_ACTIVE_UID;
+  var roomInstallKey = "nexusmusic.web.room-install.v1" + "." + window.NEXUS_ACTIVE_UID;
   var currentTrackId = "";
   var currentView = "home";
   var activePlaylistId = "";
@@ -403,7 +377,7 @@
     if (!window.indexedDB) return Promise.reject(new Error("Este navegador no permite guardar audio sin conexión."));
     if (!localAudioDatabasePromise) {
       localAudioDatabasePromise = new Promise(function (resolve, reject) {
-        var request = window.indexedDB.open("nexusmusic.offline-audio.v1", 1);
+        var request = window.indexedDB.open("nexusmusic.offline-audio.v1." + window.NEXUS_ACTIVE_UID, 1);
         request.onupgradeneeded = function () {
           var database = request.result;
           if (!database.objectStoreNames.contains("tracks")) {
@@ -496,6 +470,7 @@
   function resetProgress(){progress.value="0";currentTimeLabel.textContent="0:00";durationLabel.textContent="0:00";}
   function showFailure(message) { if(!currentTrack)return; playbackFailed=true; pendingYouTube=null; syncButton(false); resetProgress(); if(player&&playerReady&&mode==="youtube")try{player.stopVideo();}catch(_){} if(mode==="audio")audio.pause(); cover.hidden=true; placeholder.hidden=true; var frame=document.getElementById("player-host");if(frame)frame.hidden=true; failure.hidden=false; document.getElementById("fallback-message").textContent=message; fallbackOpen.href=sourceUrl(currentTrack)||"#"; fallbackOpen.hidden=currentTrack.provider==="local"; fallbackOpen.textContent=currentTrack.provider==="discord"?"Abrir archivo ↗":currentTrack.provider==="audius"?"Abrir Audius ↗":"Abrir en YouTube ↗"; fallbackSearch.hidden=currentTrack.provider==="local"||currentTrack.title==="Canción compartida"; playButton.disabled=false; setStatus(message,true); }
   function prepareTrack(track, autoplay) {
+    if(autoplay && (!track.provider || track.provider==="youtube") && panelShowButton) setPlaybackPanelVisible(true);
     var generation = ++playbackGeneration;
     endHandled=false;relatedBusy=false;pendingYouTube=null; mode="switching"; audio.pause(); audio.removeAttribute("src"); audio.load(); releaseActiveLocalAudioUrl(); if(player&&playerReady)try{player.stopVideo();}catch(_){} playbackFailed=false; failure.hidden=true; resetProgress(); syncButton(false); setCurrentTrack(track); playButton.disabled=false; placeholder.hidden=true;
     var frame=document.getElementById("player-host");
@@ -528,7 +503,7 @@
     else {mode="youtube";cover.hidden=true;if(frame)frame.hidden=false; if(autoplay){pendingYouTube=track.id;if(playerReady&&player){pendingYouTube=null;player.loadVideoById(track.id);}else{setStatus("Cargando reproductor de YouTube…");loadYouTubeApi();}}else{placeholder.hidden=false;if(frame)frame.hidden=true;}}
   }
   function startAudio(){var id=currentTrackId; audio.play().catch(function(error){if(mode!=="audio"||currentTrackId!==id||error.name==="AbortError")return; if(error.name==="NotAllowedError"){syncButton(false);setStatus("Pulsa reproducir para iniciar el audio.");}else showFailure(currentTrack&&currentTrack.provider==="local"?"El navegador no pudo reproducir este archivo de audio. Prueba con otro formato compatible.":"No se pudo reproducir este audio. Puede no estar disponible o el enlace haber caducado.");});}
-  function enrichYouTube(track){if(track.provider||track.title!=="Canción compartida")return;fetch("/api/music-search?v="+encodeURIComponent(track.id)).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.title)return;track.title=d.title;track.artist=d.artist||track.artist;if(currentTrackId===track.id&&currentTrack===track){setCurrentTrack(track);if(playbackFailed)fallbackSearch.hidden=false;}if(incomingTrack===track)incomingButton.textContent="▶ Reproducir: "+track.title;}).catch(function(){});}
+  function enrichYouTube(track){if(track.provider||track.title!=="Canción compartida")return;window.nexusFetch("/api/music-search?v="+encodeURIComponent(track.id)).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.title)return;track.title=d.title;track.artist=d.artist||track.artist;if(currentTrackId===track.id&&currentTrack===track){setCurrentTrack(track);if(playbackFailed)fallbackSearch.hidden=false;}if(incomingTrack===track)incomingButton.textContent="▶ Reproducir: "+track.title;}).catch(function(){});}
 
 
   function readStoredList(key, limit) {
@@ -634,7 +609,7 @@
       : (prefs.dataSaver || track.provider ? "assets/Nexus-logo.png" : "https://i.ytimg.com/vi/" + encodeURIComponent(track.id) + "/hqdefault.jpg");
     image.onerror = function () {
       image.onerror = null;
-      image.src = "assets/studio-mark.svg";
+      image.src = "assets/nexus-mark.svg";
     };
     return image;
   }
@@ -666,6 +641,7 @@
     renderTracks(document.getElementById("home-recent-results"), recent.slice(0, 8), { recent: true, compact: true });
     renderTracks(document.getElementById("home-library-results"), library.slice(0, 8), { compact: true });
     renderPlaylistCards(document.getElementById("home-playlists"), playlists.slice(0, 4), true);
+    renderPlaylistCards(document.getElementById("sidebar-playlists"), playlists, true);
     refreshHomeRecommendations(false);
     renderTracks(results, lastSearchTracks, {});
     renderTracks(byId("video-results"), lastVideoTracks, { videos: true });
@@ -992,7 +968,7 @@
       var endpoint = new URL("/api/music-search", location.origin);
       endpoint.searchParams.set("q", artist);
       endpoint.searchParams.set("source", "youtube");
-      return fetch(endpoint, {
+      return window.nexusFetch(endpoint, {
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(25000)
       })
@@ -1029,6 +1005,7 @@
 
   function playTrack(track) {
     if (!isTrack(track)) return;
+    if((!track.provider || track.provider==="youtube") && panelShowButton) setPlaybackPanelVisible(true);
     if (roomSocket && roomSocket.readyState === WebSocket.OPEN && startRoomTrack(track)) return;
     if (!queue.some(function (item) { return item.id === track.id; })) {
       if (queue.length >= maxQueueSize) {
@@ -1404,7 +1381,7 @@
   function contextNext(){var i=playContext.findIndex(function(t){return t.id===currentTrackId;});return i<0?null:playContext.slice(i+1).find(function(t){return t.id!==currentTrackId&&isTrack(t);})||null;}
   function nextCandidate(list){var candidates=list.filter(function(t){return isTrack(t)&&t.id!==currentTrackId;});return candidates.length?(prefs.shuffle?candidates[Math.floor(Math.random()*candidates.length)]:candidates[0]):null;}
   function playContinuous(t){if(queue.length>=maxQueueSize&&!queue.some(function(x){return x.id===t.id;})){queue.shift();saveList(storageKeys.queue,queue,maxQueueSize);}playTrack(t);}
-  async function findRelated(){if(relatedBusy||!currentTrack)return;relatedBusy=true;var generation=playbackGeneration,base=currentTrack;setStatus('Buscando la siguiente canción…');try{var u=new URL('/api/music-search',location.origin);u.searchParams.set('q',(base.artist||base.title).slice(0,100));u.searchParams.set('source',base.provider==='audius'?'audius':'all');var r=await fetch(u,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error();var data=await r.json();if(generation!==playbackGeneration||!prefs.autoplay)return;var played=new Set(recent.map(function(t){return t.id;}));var next=nextCandidate((data.items||[]).filter(function(t){return !played.has(t.id)&&!queue.some(function(x){return x.id===t.id;});}));if(next)playContinuous(next);else setStatus('No encontramos más canciones disponibles. Busca otra canción para continuar.');}catch(_){if(generation===playbackGeneration)setStatus('No se pudo cargar la siguiente canción. Intenta buscar de nuevo.',true);}finally{if(generation===playbackGeneration)relatedBusy=false;}}
+  async function findRelated(){if(relatedBusy||!currentTrack)return;relatedBusy=true;var generation=playbackGeneration,base=currentTrack;setStatus('Buscando la siguiente canción…');try{var u=new URL('/api/music-search',location.origin);u.searchParams.set('q',(base.artist||base.title).slice(0,100));u.searchParams.set('source',base.provider==='audius'?'audius':'all');var r=await window.nexusFetch(u,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error();var data=await r.json();if(generation!==playbackGeneration||!prefs.autoplay)return;var played=new Set(recent.map(function(t){return t.id;}));var next=nextCandidate((data.items||[]).filter(function(t){return !played.has(t.id)&&!queue.some(function(x){return x.id===t.id;});}));if(next)playContinuous(next);else setStatus('No encontramos más canciones disponibles. Busca otra canción para continuar.');}catch(_){if(generation===playbackGeneration)setStatus('No se pudo cargar la siguiente canción. Intenta buscar de nuevo.',true);}finally{if(generation===playbackGeneration)relatedBusy=false;}}
   function changeTrack(offset, ended) {if(!currentTrack)return;var i=queue.findIndex(function(t){return t.id===currentTrackId;});if(ended){if(endHandled)return;endHandled=true;if(prefs.repeat){prepareTrack(currentTrack,true);return;}if(prefs.stopAfterCurrent){if(mode==='audio')audio.pause();else if(playerReady&&player)player.pauseVideo();syncButton(false);setStatus('La reproducción se detuvo al terminar la canción.');return;}}if(offset<0){if(queue[i-1])playTrack(queue[i-1]);else if(clock().time>0)seekTo(0);return;}var target=nextCandidate(queue.slice(i+1))||contextNext();if(target&&target.id!==currentTrackId){playContinuous(target);return;}if(prefs.autoplay)void findRelated();else if(ended)setStatus('Terminó la cola de reproducción.');}
 
   function setView(viewName) {
@@ -1565,7 +1542,7 @@
   }
 
   async function roomApi(path, options) {
-    var response = await fetch("/api/rooms" + (path || ""), Object.assign({
+    var response = await window.nexusFetch("/api/rooms" + (path || ""), Object.assign({
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(60000)
@@ -2189,7 +2166,7 @@
     var endpoint = new URL("/api/music-search", location.origin);
     endpoint.searchParams.set("q", clean);
     endpoint.searchParams.set("source", "videos");
-    fetch(endpoint, { headers: { Accept: "application/json" }, cache: "no-store" })
+    window.nexusFetch(endpoint, { headers: { Accept: "application/json" }, cache: "no-store" })
       .then(function (response) {
         if (!response.ok) throw new Error("La búsqueda de videos no está disponible.");
         return response.json();
@@ -2285,7 +2262,7 @@
     var endpoint = new URL("/api/music-search", location.origin);
     endpoint.searchParams.set("q", cleanQuery);
     endpoint.searchParams.set("source",isVideoSearch ? "videos" : byId("search-source").value);
-    fetch(endpoint, { headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal })
+    window.nexusFetch(endpoint, { headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal })
       .then(function (response) {
         return response.text().then(function (body) {
           var payload;
@@ -2613,11 +2590,11 @@
     appTop.insertBefore(panelShowButton,byId('settings-open'));
     panelHideButton.addEventListener('click',function(){setPlaybackPanelVisible(false);});
     panelShowButton.addEventListener('click',function(){setPlaybackPanelVisible(true);});
-    setPlaybackPanelVisible(true);
+    setPlaybackPanelVisible(false);
   }
-  function setExpanded(value){document.body.classList.toggle('player-expanded',value);byId('expand-player').setAttribute('aria-expanded',String(value));byId('expand-player').setAttribute('aria-label',value?'Reducir reproductor':'Ampliar reproductor');byId('expand-player').textContent=value?'⤡':'⤢';if(value&&!lyricsEnabled){lyricsEnabled=true;updateLyricsVisibility();requestLyrics();}}
+  function setExpanded(value){if(value)setPlaybackPanelVisible(true);document.body.classList.toggle('player-expanded',value);byId('expand-player').setAttribute('aria-expanded',String(value));byId('expand-player').setAttribute('aria-label',value?'Reducir reproductor':'Ampliar reproductor');byId('expand-player').textContent=value?'⤡':'⤢';if(value&&!lyricsEnabled){lyricsEnabled=true;updateLyricsVisibility();requestLyrics();}}
   function updateShortcuts(){var track=currentTrack;['np-save','np-like','np-playlist','np-share'].forEach(function(id){byId(id).disabled=!track;});var saved=!!track&&library.some(function(t){return t.id===track.id;});var liked=!!track&&favorites.some(function(t){return t.id===track.id;});byId('np-save').classList.toggle('is-saved',saved);byId('np-save').textContent=saved?'✓ Guardada':'＋ Guardar';byId('np-like').setAttribute('aria-pressed',String(liked));byId('np-like').textContent=liked?'♥ Me gusta':'♡ Me gusta';}
-  byId("panel-cover").addEventListener("error",function(){if(!this.src.endsWith("/assets/studio-mark.svg"))this.src="assets/studio-mark.svg";});
+  byId("panel-cover").addEventListener("error",function(){if(!this.src.endsWith("/assets/nexus-mark.svg"))this.src="assets/nexus-mark.svg";});
   var quickTrack=null;
   function openQuickPlaylist(track){quickTrack=track;byId('quick-track-name').textContent=track.title+' · '+track.artist;var select=byId('quick-playlist-select');select.replaceChildren(new Option('Elige una playlist',''));playlists.forEach(function(p){select.add(new Option(p.name,p.id));});byId('quick-new-name').value='';byId('quick-playlist-status').textContent='';byId('playlist-dialog').showModal();}
   byId('np-save').addEventListener('click',function(){if(currentTrack)addToLibrary(currentTrack);});
@@ -2657,7 +2634,7 @@
     endpoint.searchParams.set('title',track.title);
     endpoint.searchParams.set('artist',track.artist);
     if(duration>0)endpoint.searchParams.set('duration',String(Math.round(duration)));
-    fetch(endpoint,{signal:signal}).then(async function(response){
+    window.nexusFetch(endpoint,{signal:signal}).then(async function(response){
       if(!response.ok&&response.status!==404)throw new Error('Servicio de letras no disponible');
       return response.json();
     }).then(function(data){
@@ -2737,7 +2714,7 @@
   }
   function savePrefs(){
     var saved=true;
-    try{localStorage.setItem('nexus.player.settings.v1',JSON.stringify(prefs));}
+    try{localStorage.setItem('nexus.player.settings.v1.'+window.NEXUS_ACTIVE_UID,JSON.stringify(prefs));}
     catch(error){saved=false;console.error('No se pudieron guardar los ajustes web.',error);setStatus('No se pudieron guardar los ajustes en este navegador.',true);}
     updateTheme();renderQueue();
     return saved;
@@ -2839,7 +2816,7 @@
   if(incomingTrack){setView("search");prepareTrack(incomingTrack,false);incomingButton.hidden=false;incomingButton.textContent="▶ Reproducir canción compartida";setStatus("Enlace recibido. Pulsa reproducir para empezar.");enrichYouTube(incomingTrack);}else if(queue.length){prepareTrack(queue[0],false);}
 
   var versionUrl = new URL("version.json", document.baseURI);
-  fetch(versionUrl, { cache: "no-store" })
+  window.nexusFetch(versionUrl, { cache: "no-store" })
     .then(function (response) {
       if (!response.ok) throw new Error("No se pudo consultar la versión publicada.");
       return response.json();

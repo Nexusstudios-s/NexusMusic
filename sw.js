@@ -1,8 +1,8 @@
 'use strict';
 
-var CACHE_NAME = 'nexusmusic-player-shell-v8';
+var CACHE_NAME = 'nexusmusic-player-shell-v12-glass';
 var SHELL_FILES = [
-  './listen.html',
+  './listen',
   './player.js',
   './app-ui.js',
   './chat-widget.js',
@@ -16,7 +16,7 @@ var SHELL_FILES = [
   './obsidian.css',
   './dashboard.css',
   './page-scale.css',
-  './assets/Nexus-logo.png'
+  './assets/nexus-mark.svg', './reference.css', './nexus-redesign.css', './nexus-auth.css', './auth-core.js', './player-gate.js', './glass.css', './glass-ui.js', './glass-dictionary.js'
 ];
 
 self.addEventListener('install', function (event) {
@@ -42,6 +42,7 @@ self.addEventListener('fetch', function (event) {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    if (new URL(request.url).pathname !== '/listen') return;
     event.respondWith(
       fetch(request).then(function (response) {
         if (response.ok) {
@@ -55,7 +56,7 @@ self.addEventListener('fetch', function (event) {
         return caches.match(request, { ignoreSearch: true })
           .then(function (response) {
             if (response) return response;
-            return caches.match(new URL('./listen.html', self.registration.scope).href)
+            return caches.match(new URL('./listen', self.registration.scope).href)
               .then(function (fallback) { return fallback || Response.error(); });
           });
       })
@@ -63,17 +64,14 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  if (!/\.(css|js|html|png|jpe?g|svg|webp|woff2?)$/i.test(new URL(request.url).pathname)) return;
+  if (!/\.(css|js|png|jpe?g|svg|webp|woff2?)$/i.test(new URL(request.url).pathname)) return;
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then(function (cached) {
-      if (cached) return cached;
-      return fetch(request).then(function (response) {
-        if (!response.ok) return response;
+    fetch(request).then(function (response) {
+        if (!response.ok || (response.headers.get("content-type") || "").includes("text/html")) return response;
         var copy = response.clone();
         return caches.open(CACHE_NAME).then(function (cache) {
           return cache.put(request, copy).then(function () { return response; });
         });
-      });
-    })
+      }).catch(function () { return caches.match(request).then(function (cached) { return cached || Response.error(); }); })
   );
 });

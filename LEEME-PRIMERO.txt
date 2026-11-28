@@ -1,0 +1,18 @@
+NexusMusic Reference Edition — corrección de recursos
+
+Para probar en tu PC, abre una terminal en la carpeta que contiene package.json y ejecuta:
+  npm run preview
+Después abre http://127.0.0.1:8000/
+No abras index.html con doble clic para probar el login o la navegación: necesitan HTTP.
+El servidor de vista previa es estático; las API necesitan Vercel.
+
+Vercel: Root Directory = carpeta que contiene package.json y vercel.json (raíz si subes el contenido de este ZIP); Framework Other; Node 22.x; Install npm install; Build npm run build; Output public. No configures una reescritura global a index.html. Conserva las variables existentes y los dominios autorizados de Firebase.
+Después de desplegar, recarga con Ctrl+Shift+R. Si persiste, borra los datos del sitio o prueba en ventana privada. Comprueba que /reference.css y /assets/rp.jpg devuelvan 200 con sus tipos MIME correctos.
+
+NexusMusic Glass Edition
+- / comprueba Firebase y redirige a /login si no existe sesión; al iniciar sesión se vuelve a /. Los enlaces directos al reproductor y perfil conservan el destino.
+- /features es una página independiente de funciones importantes; /versions mantiene la página anterior con historial y comparativas. Documentación, privacidad y descargas pueden abrirse sin cuenta.
+- Idioma automático ES/EN/PT y selector persistente. Las cadenas estáticas del sitio y las principales del reproductor se traducen localmente; parte de los mensajes dinámicos antiguos del reproductor sigue en español. Se respeta la preferencia de movimiento reducido.
+- Google Cloud Translation es OPCIONAL: para usar la API oficial, activa Cloud Translation Basic (v2) en tu proyecto Google Cloud y añade GOOGLE_TRANSLATE_API_KEY en Vercel. La compilación traduce un catálogo fijo de textos de interfaz; no envía correos, contraseñas, búsquedas ni otros datos de usuarios. Si falta la clave o falla Google, se usan las traducciones incluidas. Pueden aplicar cuotas y cargos de Google. No es necesario para cambiar de idioma.
+- Usa npm run preview para comprobar localmente; si el puerto 8000 está ocupado, PORT=8765 npm run preview. El preview no ejecuta las API musicales. Autorización de dominios Firebase y proveedores Google/correo siguen siendo necesarios. En el despliegue real conserva NEXUS_API_KEY y demás variables originales.
+- Las rutas HTML de la portada son un control de navegación, no un control de confidencialidad del HTML público. Las API del reproductor mantienen la verificación de tokens en el servidor.
