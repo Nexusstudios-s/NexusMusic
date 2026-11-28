@@ -1298,18 +1298,35 @@ service cloud.firestore {
         nmText(request.resource.data.artist,160) && nmURL(request.resource.data.artwork) && request.resource.data.updatedAt == request.time;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    function nmForumImage(v) {
+      return nmURL(v) || (nmText(v, 300000) && v.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+    }
+    function nmForumExists(postId) {
+      return exists(/databases/$(database)/documents/nexusMusicForum/$(postId));
+    }
     match /nexusMusicForum/{postId} {
       allow read: if request.auth != null;
-      allow create: if nmForumOwner() && request.resource.data.authorId == request.auth.uid &&
+      allow create: if request.auth != null && request.resource.data.authorId == request.auth.uid &&
         request.resource.data.keys().hasAll(['authorId','kind','title','text','url','image','createdAt']) &&
         request.resource.data.keys().hasOnly(['authorId','kind','title','text','url','image','createdAt']) &&
-        request.resource.data.kind in ['news','apk','update','photo'] &&
+        (request.resource.data.kind in ['discussion','image','music'] ||
+          (nmForumOwner() && request.resource.data.kind in ['news','apk','update','photo'])) &&
         nmText(request.resource.data.title,140) && request.resource.data.title.size() > 0 &&
         nmText(request.resource.data.text,5000) && request.resource.data.text.size() > 0 &&
-        nmURL(request.resource.data.url) && nmURL(request.resource.data.image) &&
+        nmURL(request.resource.data.url) && nmForumImage(request.resource.data.image) &&
+        (request.resource.data.kind != 'image' || request.resource.data.image != '') &&
         (request.resource.data.kind != 'apk' || request.resource.data.url != '') && request.resource.data.createdAt == request.time;
       allow update: if false;
-      allow delete: if nmForumOwner();
+      allow delete: if nmForumOwner() || (request.auth != null && resource.data.authorId == request.auth.uid);
+      match /reactions/{uid} {
+        allow read: if request.auth != null && nmForumExists(postId);
+        allow create, update: if request.auth != null && request.auth.uid == uid && nmForumExists(postId) &&
+          request.resource.data.keys().hasAll(['emoji','updatedAt']) &&
+          request.resource.data.keys().hasOnly(['emoji','updatedAt']) &&
+          request.resource.data.emoji in ['heart','fire','music','laugh','star','wow','love','clap','sad','cool'] &&
+          request.resource.data.updatedAt == request.time;
+        allow delete: if request.auth != null && request.auth.uid == uid && nmForumExists(postId);
+      }
       match /comments/{commentId} {
         allow read: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId));
         allow create: if request.auth != null && exists(/databases/$(database)/documents/nexusMusicForum/$(postId)) &&
