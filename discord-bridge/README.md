@@ -1,4 +1,4 @@
-# Discord · conexión automática (v2)
+# Discord · conexión automática (v3)
 Ejecuta en tu equipo, no en Vercel. Requiere Discord de escritorio y Node.js 18+ con npm.
 1. `npm install` y `npm start` desde esta carpeta (cierra el asistente viejo antes).
 2. Abre https://nexusmusicx.vercel.app/listen?web=1 y pulsa Discord → Activar presencia. Permite el acceso a loopback/red local si el navegador lo solicita.
@@ -22,4 +22,6 @@ El instalador copia el asistente a `%LOCALAPPDATA%\NexusMusic\discord-bridge`, i
 
 No compartas tokens ni instales un código universal. El asistente escucha solo en 127.0.0.1:17845 y acepta exclusivamente el origen HTTPS oficial de NexusMusic, con preflight y cabecera de cliente. La preferencia no se sincroniza entre navegadores. La actividad se borra al dejar de recibir actualizaciones; cada pestaña solo limpia su propia sesión. En caso de que el navegador no permita acceso local, usa un navegador compatible y su permiso de sitio.
 
-Obsidian: actividad de tipo Listening (2), portada externa si es compatible y reconexión sin código. El cliente real puede no mostrar la portada o los botones; los adjuntos privados no se comparten. Si ya tienes el servicio de usuario instalado, vuelve a ejecutar install-linux.sh desde esta versión para actualizarlo y reiniciarlo.
+Versión 3: actividad de tipo Listening (2), portada externa si es compatible y reconexión sin código. El cliente real puede no mostrar la portada o los botones; los adjuntos privados no se comparten. Si ya tienes el servicio de usuario instalado, vuelve a ejecutar install-linux.sh desde esta versión para actualizarlo y reiniciarlo.
+
+La portada original (HTTPS pública y compatible) se intenta primero, seguida de la miniatura de YouTube si corresponde y por último el logo. No se envían imágenes privadas, archivos locales ni enlaces de adjuntos a Discord. El cliente de Discord decide si muestra las imágenes externas. La web informa si el RPC aceptó una portada, no garantiza que se renderice.
