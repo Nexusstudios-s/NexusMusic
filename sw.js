@@ -1,9 +1,9 @@
 'use strict';
 
-var CACHE_NAME = 'nexusmusic-player-shell-v14-forum';
+var CACHE_NAME = 'nexusmusic-player-shell-v15-continuous';
 var SHELL_FILES = [
   './listen',
-  './player.js',
+  './player.js','./continuous.js','./continuous.css',
   './app-ui.js',
   './chat-widget.js',
   './discord-presence.js',
