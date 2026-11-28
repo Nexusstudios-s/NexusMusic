@@ -15,7 +15,7 @@ async function json(url) {const r=await fetch(url,{headers:{Accept:'application/
 const handler=async function(req,res){
   if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Método no permitido'});}
   const v=typeof req.query.v==='string'?req.query.v:'';
-  if(v){if(!/^[\w-]{11}$/.test(v))return res.status(400).json({error:'ID no válido'});try {const u=new URL('https://www.youtube.com/oembed');u.searchParams.set('url','https://www.youtube.com/watch?v='+v);u.searchParams.set('format','json');const d=await json(u);return res.status(200).json({title:String(d.title||'').slice(0,200),artist:String(d.author_name||'').slice(0,160)});}catch{return res.status(404).json({error:'Metadatos no disponibles'});}}
+  if(v){if(!/^[\w-]{11}$/.test(v))return res.status(400).json({error:'ID no válido'});try {const u=new URL('https://www.youtube.com/oembed');u.searchParams.set('url','https://www.youtube.com/watch?v='+v);u.searchParams.set('format','json');const d=await json(u);return res.status(200).json({title:String(d.title||'').slice(0,200),artist:String(d.author_name||'').slice(0,160),thumbnail:https(d.thumbnail_url||'')});}catch{return res.status(404).json({error:'Metadatos no disponibles'});}}
   const q=typeof req.query.q==='string'?req.query.q.trim().replace(/\s+/g,' '):'';
   if(q.length<2||q.length>100)return res.status(400).json({error:'Escribe entre 2 y 100 caracteres.'});
   const source=typeof req.query.source==='string'?req.query.source:'all';
