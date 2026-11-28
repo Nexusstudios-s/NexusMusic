@@ -1,6 +1,6 @@
 'use strict';
 
-const BACKEND = 'https://openytmusic-analytics-keau.onrender.com';
+const BACKEND = 'https://openytmusic-analytics-duo0.onrender.com/';
 const ROOM_CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
 const handler = async function rooms(req, res) {
