@@ -1,7 +1,7 @@
 import {auth,ready,onAuthStateChanged,loginPath} from './auth-core.js';
-import {isCommunityOwner,loadIdentity,postsRef,postRef,commentsRef,reactionsRef,reactionRef,addDoc,setDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp} from './community-data.js';
+import {isCommunityOwner,loadIdentity,postsRef,postRef,commentsRef,reactionsRef,reactionRef,addDoc,setDoc,deleteDoc,onSnapshot,query,orderBy,limit,serverTimestamp} from './community-data.js?v=2';
 import {paintAvatar,httpsURL} from './avatar.js';
-import {paintName,plusBadge} from './name-effects.js';
+import {paintName,plusBadge} from './name-effects.js?v=2';
 const $=id=>document.getElementById(id),feed=$('forum-feed'),status=$('forum-status'),form=$('forum-publish');
 const reactions=[['heart','♡','Me encanta'],['fire','🔥','Fuego'],['music','♫','Música'],['laugh','😂','Me divierte'],['star','✦','Genial'],['wow','😮','Sorpresa'],['love','(づ♡‿♡)づ','Cariño'],['clap','👏','Aplausos'],['sad','🥹','Emoción'],['cool','(⌐■_■)','Cool']];
 const officialKinds=['news','apk','update','photo'];const kinds={news:'Noticia',apk:'APK',update:'Actualización',photo:'Foto oficial',discussion:'Conversación',image:'Imagen',music:'Música'};

@@ -1,0 +1,3 @@
+NEXUSMUSIC — REFINED EDITION
+El mini usa el mismo motor, ahora sin columna lateral. YouTube requiere vídeo visible durante la reproducción; aparece integrado sobre el dock. Cerrar pausa y conserva cola y posición; el botón Mostrar reproductor lo restaura sin iniciar automáticamente. Para audio directo solo aparece el mini.
+Perfil: los miembros con Nexus+ activo pueden elegir un efecto local de nombre; otros usuarios lo ven en perfil y foro. Los efectos de Forge existentes siguen siendo la opción predeterminada. Las fuentes se configuran exclusivamente en Forge. Agrega security/name-effects.rules.fragment si las reglas de Forum ya están publicadas. No dupliques bloques.

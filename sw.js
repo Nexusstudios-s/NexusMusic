@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'nexusmusic-player-shell-v15-continuous';
+var CACHE_NAME = 'nexusmusic-player-shell-v16-refined';
 var SHELL_FILES = [
   './listen',
   './player.js','./continuous.js','./continuous.css',
