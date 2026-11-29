@@ -50,3 +50,10 @@
 }
 @media(max-width:360px){.nx-offer-banner{grid-template-columns:28px minmax(0,1fr) auto 24px;gap:6px;padding:8px}.nx-offer-banner .nx-offer-icon{width:28px;height:28px}.nx-offer-banner button{width:24px}.nx-offer-banner>b{padding:3px 5px}.nx-offer-banner>div small{letter-spacing:0}}
 @media(prefers-reduced-motion:reduce){.nx-offer-banner a,.nx-offer-banner button{transition:none}.nx-offer-banner a:hover{transform:none}}
+
+/* NexusCoins is a purchase link, never treated as an owned subscription. */
+.nx-coins-art{position:relative;display:grid;place-content:center;justify-items:center;gap:9px;aspect-ratio:1.97;overflow:hidden;background:radial-gradient(ellipse at 60% 40%,#1f8d6455,transparent 70%),linear-gradient(135deg,#0e241a,#08140e);border-bottom:1px solid #3d755b55}
+.nx-coins-art span{display:grid;place-items:center;width:78px;height:78px;border:2px solid #79e7a9;border-radius:50%;font-weight:850;font-size:27px;color:#c5ffdc;background:linear-gradient(145deg,#267348,#0e3021);box-shadow:inset 0 0 0 5px #184b34,0 0 24px #3ed88044;transform:rotate(-8deg)}
+.nx-coins-art small{font-size:10px;letter-spacing:.15em;color:#a5d7b7}.nx-coins-card{border-color:#3a795866!important}.nx-coins-card .ns-price{font-size:18px}
+@media(min-width:1050px){.nx-catalog .ns-grid,.pro-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.nx-catalog .ns-grid .ns-pad{padding:12px}.nx-catalog .ns-grid .ns-price{font-size:19px}.nx-catalog .ns-grid .ns-button{font-size:12px}.pro-grid .glass-card{min-width:0}.pro-grid .price{font-size:clamp(19px,2vw,32px)}}
+@media(min-width:600px) and (max-width:1049px){.nx-catalog .ns-grid,.pro-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
