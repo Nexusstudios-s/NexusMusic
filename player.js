@@ -2052,7 +2052,7 @@
     if (!reconnecting) roomRetryCount = 0;
     roomStatus("Conectando a la sala " + code + "…");
     var identity = roomIdentity();
-    var url = "wss://openytmusic-analytics-keau.onrender.com/v1/room/" + encodeURIComponent(code) + "/ws";
+    var url = "wss://openytmusic-analytics-duo0.onrender.com/v1/room/" + encodeURIComponent(code) + "/ws";
     var socket;
     try { socket = new WebSocket(url); }
     catch (error) { roomConnectionWanted = false; roomStatus("No se pudo abrir la conexión de salas.", true); return; }

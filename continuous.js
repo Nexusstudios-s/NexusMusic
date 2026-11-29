@@ -2,7 +2,7 @@
 'use strict';
 if(window.NexusContinuous||!window.NexusPlayback)return;
 const playback=window.NexusPlayback, body=document.body, originalTitle=document.title;
-const routes=new Set(['/','/index','/android','/forum','/profile','/docs','/features','/politica','/versions','/landingme','/listen']);
+const routes=new Set(['/','/index','/android','/forum','/profile','/docs','/features','/politica','/versions','/landingme','/tienda','/pagos','/listen']);
 const canonical=p=>p.replace(/\.html$/,'').replace(/\/$/,'')||'/';
 const playerURL=new URL("/listen?web=1",location.origin);let frame=null, active=false, current='', lastCover='', lastTitle='';
 const root=document.createElement('section');root.id='nx-continuous';root.hidden=true;
